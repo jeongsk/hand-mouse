@@ -44,12 +44,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     env:
-      HANDMOUSE_KEYCHAIN: ${{ runner.temp }}/handmouse-ci.keychain-db
       HANDMOUSE_KEYCHAIN_PASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - name: 임시 키체인 만들기
         run: |
+          HANDMOUSE_KEYCHAIN="$RUNNER_TEMP/handmouse-ci.keychain-db"
+          echo "HANDMOUSE_KEYCHAIN=$HANDMOUSE_KEYCHAIN" >> "$GITHUB_ENV"
           security create-keychain -p "$HANDMOUSE_KEYCHAIN_PASSWORD" "$HANDMOUSE_KEYCHAIN"
           security set-keychain-settings "$HANDMOUSE_KEYCHAIN"
           security unlock-keychain -p "$HANDMOUSE_KEYCHAIN_PASSWORD" "$HANDMOUSE_KEYCHAIN"
