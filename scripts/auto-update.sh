@@ -48,7 +48,7 @@ ACTIVITY_FILE="$HOME/Library/Application Support/$APP_NAME/activity"
 AGENT_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 now_epoch() { date +%s; }
