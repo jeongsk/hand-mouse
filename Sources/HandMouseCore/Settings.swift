@@ -93,10 +93,44 @@ public struct HandMouseSettings: Equatable {
     /// 손끝이 손목에서 둘째 마디보다 몇 배 멀어야 손가락을 편 것으로 볼지.
     public var openPalmExtensionRatio: Double = 1.15
 
+    // 손바닥 위아래 스와이프로 Mission Control, 앱 창 보기
+    /// 클러치가 켜진 동안 편 손바닥을 위로 휙 올리면 Mission Control, 아래로 내리면 지금 앱의 창 모아 보기.
+    public var verticalSwipeEnabled: Bool = true
+    /// 위아래 스와이프로 볼 세로 이동 거리 (카메라 화면 폭 단위). 판단 시간·속도·엄격함·쉬는 시간은 가로 스와이프와 같이 쓴다.
+    public var verticalSwipeMinDistance: Double = 0.12
+
+    // 두 손가락 스크롤
+    /// 클러치가 켜진 동안 검지와 중지만 편 손을 움직이면 스크롤한다. 그동안 커서는 멈춘다.
+    public var scrollEnabled: Bool = true
+    /// 손을 카메라 화면 폭만큼 움직였을 때 내용이 움직일 거리(화면 포인트).
+    public var scrollSpeed: Double = 3000
+    /// 트랙패드처럼: 손을 올리면 내용도 올라간다. 끄면 반대.
+    public var scrollNaturalDirection: Bool = true
+    /// 손을 옆으로 움직이면 가로로도 스크롤한다.
+    public var scrollHorizontalEnabled: Bool = true
+    /// 약지·새끼의 끝이 손목에서 둘째 마디보다 이 배수보다 가까워야 접은 것으로 본다.
+    public var scrollFoldRatio: Double = 1.0
+    /// 두 손가락 모양이 이 프레임 수만큼 이어져야 스크롤을 시작한다 (30fps에서 3프레임 = 0.1초).
+    public var scrollEnterFrames: Int = 3
+
     public init() {}
+
+    var scrollConfig: ScrollTracker.Config {
+        var c = ScrollTracker.Config()
+        c.speed = scrollSpeed
+        c.naturalDirection = scrollNaturalDirection
+        c.horizontalEnabled = scrollHorizontalEnabled
+        c.enterFrames = scrollEnterFrames
+        c.exitFrames = scrollEnterFrames
+        c.maxFrameGap = maxFrameGap
+        return c
+    }
 
     var swipeConfig: SwipeDetector.Config {
         var c = SwipeDetector.Config()
+        c.horizontalEnabled = swipeEnabled
+        c.verticalEnabled = verticalSwipeEnabled
+        c.verticalMinDistance = verticalSwipeMinDistance
         c.window = swipeWindow
         c.minDistance = swipeMinDistance
         c.startSpeed = swipeStartSpeed
@@ -127,6 +161,8 @@ extension HandMouseSettings: Codable {
         case releaseRollbackFrames
         case swipeEnabled, swipeNaturalDirection, swipeWindow, swipeMinDistance, swipeStartSpeed
         case swipeDirectionRatio, swipeCooldown, openPalmExtensionRatio
+        case verticalSwipeEnabled, verticalSwipeMinDistance
+        case scrollEnabled, scrollSpeed, scrollNaturalDirection, scrollHorizontalEnabled, scrollFoldRatio, scrollEnterFrames
     }
 
     public init(from decoder: Decoder) throws {
@@ -162,6 +198,14 @@ extension HandMouseSettings: Codable {
         read(.swipeDirectionRatio, into: &s.swipeDirectionRatio)
         read(.swipeCooldown, into: &s.swipeCooldown)
         read(.openPalmExtensionRatio, into: &s.openPalmExtensionRatio)
+        read(.verticalSwipeEnabled, into: &s.verticalSwipeEnabled)
+        read(.verticalSwipeMinDistance, into: &s.verticalSwipeMinDistance)
+        read(.scrollEnabled, into: &s.scrollEnabled)
+        read(.scrollSpeed, into: &s.scrollSpeed)
+        read(.scrollNaturalDirection, into: &s.scrollNaturalDirection)
+        read(.scrollHorizontalEnabled, into: &s.scrollHorizontalEnabled)
+        read(.scrollFoldRatio, into: &s.scrollFoldRatio)
+        read(.scrollEnterFrames, into: &s.scrollEnterFrames)
         self = s
     }
 
@@ -194,5 +238,13 @@ extension HandMouseSettings: Codable {
         try c.encode(swipeDirectionRatio, forKey: .swipeDirectionRatio)
         try c.encode(swipeCooldown, forKey: .swipeCooldown)
         try c.encode(openPalmExtensionRatio, forKey: .openPalmExtensionRatio)
+        try c.encode(verticalSwipeEnabled, forKey: .verticalSwipeEnabled)
+        try c.encode(verticalSwipeMinDistance, forKey: .verticalSwipeMinDistance)
+        try c.encode(scrollEnabled, forKey: .scrollEnabled)
+        try c.encode(scrollSpeed, forKey: .scrollSpeed)
+        try c.encode(scrollNaturalDirection, forKey: .scrollNaturalDirection)
+        try c.encode(scrollHorizontalEnabled, forKey: .scrollHorizontalEnabled)
+        try c.encode(scrollFoldRatio, forKey: .scrollFoldRatio)
+        try c.encode(scrollEnterFrames, forKey: .scrollEnterFrames)
     }
 }

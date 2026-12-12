@@ -13,6 +13,12 @@ public enum MouseAction: Equatable {
     case buttonUp(MouseButton)
     /// 데스크탑(Space)을 넘긴다 (Control+왼쪽/오른쪽 화살표).
     case switchSpace(SpaceDirection)
+    /// Mission Control을 연다 (Control+위쪽 화살표).
+    case missionControl
+    /// 지금 앱의 창을 모아 본다 (Control+아래쪽 화살표).
+    case appWindows
+    /// 스크롤한다. 내용이 움직일 양(화면 포인트, 정수). y가 양수면 내용이 아래로, x가 양수면 오른쪽으로 간다.
+    case scroll(Vec2)
 }
 
 /// 손 추적 한 프레임의 결과.
@@ -20,7 +26,7 @@ public struct HandSample: Equatable {
     /// 기준 관절 위치. 단위는 카메라 화면 폭, 왼쪽 위 원점 (PointerMapper 참고).
     public var point: Vec2
     public var confidence: Double
-    /// 손바닥 스와이프 판단용 관절들. 없으면 스와이프를 보지 않는다.
+    /// 손바닥 스와이프·스크롤 판단용 관절들. 없으면 둘 다 보지 않는다.
     public var pose: HandPose?
 
     public init(point: Vec2, confidence: Double, pose: HandPose? = nil) {
@@ -65,12 +71,18 @@ public final class HandMouseEngine {
     private var swipe: SwipeDetector
     /// 스와이프 후보로 지켜보는 동안 멈춰 둔 커서 이동. 스와이프가 아니면 한꺼번에 보내고, 맞으면 버린다.
     private var heldMove = Vec2.zero
+    /// 두 손가락 스크롤 판단기.
+    private var scroll: ScrollTracker
 
     public init(settings: HandMouseSettings = .default) {
         self.settings = settings
         mapper = PointerMapper(settings: settings)
         swipe = SwipeDetector(config: settings.swipeConfig)
+        scroll = ScrollTracker(config: settings.scrollConfig)
     }
+
+    /// 지금 스크롤 중인지 (메뉴 막대 상태 표시용).
+    public var isScrolling: Bool { scroll.isScrolling }
 
     // MARK: - 상태
 
@@ -88,8 +100,12 @@ public final class HandMouseEngine {
         settings = newSettings
         mapper.update(settings: newSettings)
         swipe.config = newSettings.swipeConfig
-        if !newSettings.swipeEnabled {
+        if !newSettings.swipeEnabled && !newSettings.verticalSwipeEnabled {
             swipe.resetHistory()
+        }
+        scroll.config = newSettings.scrollConfig
+        if !newSettings.scrollEnabled {
+            scroll.reset()
         }
         guard modeChanged else { return [] }
         // 클러치 규칙이 바뀌면 안전하게 끈다.
@@ -145,6 +161,7 @@ public final class HandMouseEngine {
             // 손을 놓치면 기준점을 버려, 다시 찾았을 때 커서가 튀지 않게 한다.
             mapper.reset()
             swipe.resetHistory()
+            scroll.reset()
             heldMove = .zero
             return []
         }
@@ -152,12 +169,34 @@ public final class HandMouseEngine {
         guard isEngaged else {
             mapper.reset()
             swipe.resetHistory()
+            scroll.reset()
             heldMove = .zero
             return []
         }
 
+        // 두 손가락 스크롤이 먼저다. 스크롤 중에는 커서와 스와이프를 모두 멈춘다.
+        switch scrollStep(for: sample, time: time) {
+        case .inactive:
+            break
+        case .began:
+            var actions: [MouseAction] = []
+            let rollback = recentMoves.reduce(Vec2.zero, +)
+            if rollback.length > 0 {
+                actions.append(.move(-rollback))
+            }
+            recentMoves.removeAll()
+            freezeCursor()
+            return actions
+        case .scrolling(let amount):
+            freezeCursor()
+            return amount == .zero ? [] : [.scroll(amount)]
+        case .holding:
+            freezeCursor()
+            return []
+        }
+
         switch swipePhase(for: sample, time: time) {
-        case .fired(let handMovedRight):
+        case .fired(let direction):
             // 스와이프 직전 몇 프레임에 움직인 커서를 되돌리고, 멈춰 둔 이동은 버린다.
             var actions: [MouseAction] = []
             let rollback = recentMoves.reduce(Vec2.zero, +)
@@ -167,9 +206,17 @@ public final class HandMouseEngine {
             recentMoves.removeAll()
             heldMove = .zero
             mapper.reset()
-            // 트랙패드처럼: 손을 오른쪽으로 넘기면 왼쪽 데스크탑이 나온다.
-            let goLeft = settings.swipeNaturalDirection ? handMovedRight : !handMovedRight
-            actions.append(.switchSpace(goLeft ? .left : .right))
+            switch direction {
+            case .left, .right:
+                // 트랙패드처럼: 손을 오른쪽으로 넘기면 왼쪽 데스크탑이 나온다.
+                let handMovedRight = direction == .right
+                let goLeft = settings.swipeNaturalDirection ? handMovedRight : !handMovedRight
+                actions.append(.switchSpace(goLeft ? .left : .right))
+            case .up:
+                actions.append(.missionControl)
+            case .down:
+                actions.append(.appWindows)
+            }
             return actions
         case .coolingDown:
             // 넘긴 직후 손을 되돌리는 동안에는 커서도 움직이지 않는다.
@@ -193,9 +240,36 @@ public final class HandMouseEngine {
         }
     }
 
+    /// 스크롤 중에는 커서를 멈추고 스와이프 기록도 버린다. 스크롤이 끝나면 그 자리에서 새 기준점을 잡는다.
+    private func freezeCursor() {
+        mapper.reset()
+        swipe.resetHistory()
+        heldMove = .zero
+    }
+
+    /// 이번 프레임의 스크롤 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
+    private func scrollStep(for sample: HandSample, time: Double) -> ScrollStep {
+        guard settings.scrollEnabled, pressedButtons.isEmpty else {
+            scroll.reset()
+            return .inactive
+        }
+        var point: Vec2?
+        var isPose = false
+        if let pose = sample.pose,
+           let center = pose.palmCenter(minConfidence: settings.minConfidence) {
+            point = Vec2(settings.mirrorX ? -center.x : center.x, center.y)
+            isPose = pose.isTwoFingerPose(
+                minConfidence: settings.minConfidence,
+                extensionRatio: settings.openPalmExtensionRatio,
+                foldRatio: settings.scrollFoldRatio
+            )
+        }
+        return scroll.process(point: point, isPose: isPose, time: time)
+    }
+
     /// 이번 프레임의 스와이프 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
     private func swipePhase(for sample: HandSample, time: Double) -> SwipePhase {
-        guard settings.swipeEnabled, pressedButtons.isEmpty else {
+        guard settings.swipeEnabled || settings.verticalSwipeEnabled, pressedButtons.isEmpty else {
             swipe.resetHistory()
             return .idle
         }
@@ -267,6 +341,7 @@ public final class HandMouseEngine {
             mapper.reset()
         }
         swipe.resetHistory()
+        scroll.reset()
         heldMove = .zero
         return actions
     }

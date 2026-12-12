@@ -65,15 +65,38 @@ final class CursorOutput {
             post(b == .left ? .leftMouseUp : .rightMouseUp, at: Self.cursorLocation(), button: Self.cgButton(b), clickState: clicks.currentCount, delta: nil)
 
         case .switchSpace(let direction):
-            switchSpace(direction)
+            // 시스템 설정 > 키보드 > 키보드 단축키 > Mission Control의 '왼쪽/오른쪽 스페이스로 이동'
+            controlArrow(direction == .left ? 123 : 124) // ← / →
+
+        case .missionControl:
+            // 같은 곳의 'Mission Control' (⌃↑)
+            controlArrow(126)
+
+        case .appWindows:
+            // 같은 곳의 '응용 프로그램 윈도우' (⌃↓)
+            controlArrow(125)
+
+        case .scroll(let amount):
+            scroll(amount)
         }
     }
 
-    /// macOS 기본 단축키 Control+왼쪽/오른쪽 화살표를 보내 데스크탑을 넘긴다.
-    /// 시스템 설정 > 키보드 > 키보드 단축키 > Mission Control에서
-    /// '왼쪽/오른쪽 스페이스로 이동'이 켜져 있어야 한다.
-    private func switchSpace(_ direction: SpaceDirection) {
-        let keyCode: CGKeyCode = direction == .left ? 123 : 124 // ← / →
+    /// 픽셀 단위 스크롤 이벤트를 보낸다. amount는 내용이 움직일 양(y 양수 = 내용이 아래로).
+    /// 스크롤 이벤트의 wheel 값도 같은 뜻이다 (양수면 위쪽 내용이 보이도록 내용이 내려간다).
+    private func scroll(_ amount: Vec2) {
+        let dy = Int32(clamping: Int(amount.y.rounded()))
+        let dx = Int32(clamping: Int(amount.x.rounded()))
+        guard dx != 0 || dy != 0,
+              let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)
+        else { return }
+        // 클러치(Option)를 누른 채 보내지만 수식키 없는 스크롤로 보이게 한다. Option·Control 스크롤은 앱마다 다른 뜻이다.
+        event.flags = []
+        event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+        event.post(tap: .cghidEventTap)
+    }
+
+    /// Control+화살표 단축키를 보낸다.
+    private func controlArrow(_ keyCode: CGKeyCode) {
         // 화살표 키는 원래 Fn·숫자 키패드 플래그를 함께 달고 온다. 사용자가 누르고 있는 Option은 섞지 않는다.
         let flags: CGEventFlags = [.maskControl, .maskSecondaryFn, .maskNumericPad]
         for keyDown in [true, false] {

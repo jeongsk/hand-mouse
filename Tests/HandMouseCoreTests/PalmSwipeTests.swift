@@ -86,8 +86,8 @@ final class SwipeDetectorTests: XCTestCase {
         var d = SwipeDetector()
         let phases = feed(&d, from: Vec2(0.3, 0.4), step: Vec2(0.02, 0), frames: 12)
         XCTAssertEqual(phases.first, .idle)
-        XCTAssertEqual(phases.filter { $0 == .fired(handMovedRight: true) }.count, 1)
-        let fireIndex = phases.firstIndex(of: .fired(handMovedRight: true))!
+        XCTAssertEqual(phases.filter { $0 == .fired(.right) }.count, 1)
+        let fireIndex = phases.firstIndex(of: .fired(.right))!
         XCTAssertTrue(phases[1..<fireIndex].allSatisfy { $0 == .tracking }, "넘기기 전에는 커서를 멈추고 지켜봐야 한다: \(phases)")
         XCTAssertTrue(phases[(fireIndex + 1)...].allSatisfy { $0 == .coolingDown })
     }
@@ -95,7 +95,7 @@ final class SwipeDetectorTests: XCTestCase {
     func testLeftwardSwipe() {
         var d = SwipeDetector()
         let phases = feed(&d, from: Vec2(0.7, 0.4), step: Vec2(-0.025, 0.002), frames: 10)
-        XCTAssertTrue(phases.contains(.fired(handMovedRight: false)))
+        XCTAssertTrue(phases.contains(.fired(.left)))
     }
 
     func testReturnMotionDuringCooldownDoesNotFire() {
@@ -110,7 +110,7 @@ final class SwipeDetectorTests: XCTestCase {
         var d = SwipeDetector()
         _ = feed(&d, from: Vec2(0.3, 0.4), step: Vec2(0.025, 0), frames: 8)
         let later = feed(&d, from: Vec2(0.5, 0.4), step: Vec2(-0.025, 0), frames: 10, startTime: 2)
-        XCTAssertTrue(later.contains(.fired(handMovedRight: false)))
+        XCTAssertTrue(later.contains(.fired(.left)))
     }
 
     func testSlowMoveDoesNotFire() {
@@ -120,8 +120,10 @@ final class SwipeDetectorTests: XCTestCase {
         XCTAssertTrue(phases.allSatisfy { $0 == .idle })
     }
 
-    func testVerticalMoveDoesNotFire() {
-        var d = SwipeDetector()
+    func testVerticalMoveDoesNotFireWhenVerticalOff() {
+        var c = SwipeDetector.Config()
+        c.verticalEnabled = false
+        var d = SwipeDetector(config: c)
         let phases = feed(&d, from: Vec2(0.5, 0.2), step: Vec2(0.01, 0.03), frames: 12)
         XCTAssertTrue(phases.allSatisfy { $0 == .idle })
     }

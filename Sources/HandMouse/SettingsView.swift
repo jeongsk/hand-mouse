@@ -52,6 +52,30 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
             }
 
+            Section("손바닥 위아래로 Mission Control, 앱 창 보기") {
+                Toggle("켜기", isOn: $store.settings.verticalSwipeEnabled)
+                LabeledSlider(title: "올리고 내리는 거리 (카메라 화면 폭 대비)", value: $store.settings.verticalSwipeMinDistance, range: 0.05...0.3, format: "%.2f")
+                Text("편 손바닥을 위로 휙 올리면 Mission Control(⌃↑), 아래로 내리면 지금 앱의 창 모아 보기(⌃↓)예요. 판단 시간, 지켜볼 속도, 방향 엄격함, 쉬는 시간, 손가락 편 판단은 위의 가로 스와이프 값을 같이 써요. 시스템 설정 > 키보드 > 키보드 단축키 > Mission Control에서 'Mission Control'과 '응용 프로그램 윈도우'가 켜져 있어야 해요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section("두 손가락 스크롤") {
+                Toggle("켜기", isOn: $store.settings.scrollEnabled)
+                Toggle("트랙패드 방향 (손을 올리면 내용도 올라감)", isOn: $store.settings.scrollNaturalDirection)
+                Toggle("가로 스크롤도 하기", isOn: $store.settings.scrollHorizontalEnabled)
+                LabeledSlider(title: "스크롤 속도", value: $store.settings.scrollSpeed, range: 500...10000, format: "%.0f")
+                LabeledSlider(title: "약지·새끼 접은 판단 (작을수록 확실히 접어야 함)", value: $store.settings.scrollFoldRatio, range: 0.7...1.15, format: "%.2f")
+                Stepper(
+                    "스크롤 시작까지 이어질 프레임: \(store.settings.scrollEnterFrames)",
+                    value: $store.settings.scrollEnterFrames,
+                    in: 1...10
+                )
+                Text("클러치 키를 누른 채 검지와 중지만 펴고 약지·새끼는 접은 손을 움직이면 스크롤해요. 그동안 커서는 멈춰 있어요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("손 추적") {
                 Picker("커서 기준점", selection: $store.settings.referenceJoint) {
                     ForEach(HandJoint.allCases) { Text($0.displayName).tag($0) }
@@ -66,7 +90,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 760)
+        .frame(width: 520, height: 820)
     }
 
     private func keyPicker(_ title: String, selection: Binding<ModifierKey>) -> some View {
