@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift 버전
+        run: swift --version
+      - name: 빌드
+        run: swift build
+      - name: 테스트
+        run: swift test
+      - name: 앱 번들 만들기
+        run: ./scripts/build-app.sh
