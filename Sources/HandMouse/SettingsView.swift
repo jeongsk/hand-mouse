@@ -38,6 +38,20 @@ struct SettingsView: View {
                 )
             }
 
+            Section("손바닥 스와이프로 데스크탑 넘기기") {
+                Toggle("켜기", isOn: $store.settings.swipeEnabled)
+                Toggle("트랙패드 방향 (손을 왼쪽으로 넘기면 오른쪽 데스크탑)", isOn: $store.settings.swipeNaturalDirection)
+                LabeledSlider(title: "넘기는 거리 (카메라 화면 폭 대비)", value: $store.settings.swipeMinDistance, range: 0.05...0.4, format: "%.2f")
+                LabeledSlider(title: "판단 시간", value: $store.settings.swipeWindow, range: 0.15...0.6, format: "%.2f초")
+                LabeledSlider(title: "커서를 멈추고 지켜볼 속도", value: $store.settings.swipeStartSpeed, range: 0.2...2, format: "%.2f")
+                LabeledSlider(title: "가로 방향 엄격함 (가로/세로 비)", value: $store.settings.swipeDirectionRatio, range: 1...4, format: "%.1f")
+                LabeledSlider(title: "넘긴 뒤 쉬는 시간", value: $store.settings.swipeCooldown, range: 0.2...2, format: "%.2f초")
+                LabeledSlider(title: "손가락 편 판단 (클수록 확실히 펴야 함)", value: $store.settings.openPalmExtensionRatio, range: 1...1.6, format: "%.2f")
+                Text("클러치 키를 누른 채 다섯 손가락을 모두 편 손바닥을 옆으로 휙 넘기면 Control+화살표를 보내요. 시스템 설정 > 키보드 > 키보드 단축키 > Mission Control에서 '왼쪽/오른쪽 스페이스로 이동'이 켜져 있어야 해요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("손 추적") {
                 Picker("커서 기준점", selection: $store.settings.referenceJoint) {
                     ForEach(HandJoint.allCases) { Text($0.displayName).tag($0) }
@@ -52,7 +66,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 680)
+        .frame(width: 520, height: 760)
     }
 
     private func keyPicker(_ title: String, selection: Binding<ModifierKey>) -> some View {

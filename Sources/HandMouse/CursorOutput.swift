@@ -63,8 +63,30 @@ final class CursorOutput {
             guard pressed.contains(b) else { return }
             pressed.remove(b)
             post(b == .left ? .leftMouseUp : .rightMouseUp, at: Self.cursorLocation(), button: Self.cgButton(b), clickState: clicks.currentCount, delta: nil)
+
+        case .switchSpace(let direction):
+            switchSpace(direction)
         }
     }
+
+    /// macOS 기본 단축키 Control+왼쪽/오른쪽 화살표를 보내 데스크탑을 넘긴다.
+    /// 시스템 설정 > 키보드 > 키보드 단축키 > Mission Control에서
+    /// '왼쪽/오른쪽 스페이스로 이동'이 켜져 있어야 한다.
+    private func switchSpace(_ direction: SpaceDirection) {
+        let keyCode: CGKeyCode = direction == .left ? 123 : 124 // ← / →
+        // 화살표 키는 원래 Fn·숫자 키패드 플래그를 함께 달고 온다. 사용자가 누르고 있는 Option은 섞지 않는다.
+        let flags: CGEventFlags = [.maskControl, .maskSecondaryFn, .maskNumericPad]
+        for keyDown in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: keyDown) else { return }
+            event.flags = flags
+            // 키 감시가 이 가짜 키를 사용자의 입력으로 착각하지 않게 표시해 둔다.
+            event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+            event.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// 이 앱이 만들어 보낸 이벤트에 붙이는 표시.
+    static let syntheticEventTag: Int64 = 0x48_4D_53_50 // "HMSP"
 
     private func post(_ type: CGEventType, at point: CGPoint, button: CGMouseButton, clickState: Int?, delta: Vec2?) {
         guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: button) else {

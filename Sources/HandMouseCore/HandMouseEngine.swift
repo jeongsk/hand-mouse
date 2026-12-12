@@ -11,6 +11,8 @@ public enum MouseAction: Equatable {
     case move(Vec2)
     case buttonDown(MouseButton)
     case buttonUp(MouseButton)
+    /// 데스크탑(Space)을 넘긴다 (Control+왼쪽/오른쪽 화살표).
+    case switchSpace(SpaceDirection)
 }
 
 /// 손 추적 한 프레임의 결과.
@@ -18,10 +20,13 @@ public struct HandSample: Equatable {
     /// 기준 관절 위치. 단위는 카메라 화면 폭, 왼쪽 위 원점 (PointerMapper 참고).
     public var point: Vec2
     public var confidence: Double
+    /// 손바닥 스와이프 판단용 관절들. 없으면 스와이프를 보지 않는다.
+    public var pose: HandPose?
 
-    public init(point: Vec2, confidence: Double) {
+    public init(point: Vec2, confidence: Double, pose: HandPose? = nil) {
         self.point = point
         self.confidence = confidence
+        self.pose = pose
     }
 }
 
@@ -56,9 +61,15 @@ public final class HandMouseEngine {
     /// 마지막 프레임에서 손이 보였는지 (메뉴 막대 상태 표시용).
     public private(set) var handVisible = false
 
+    /// 손바닥 스와이프 판단기.
+    private var swipe: SwipeDetector
+    /// 스와이프 후보로 지켜보는 동안 멈춰 둔 커서 이동. 스와이프가 아니면 한꺼번에 보내고, 맞으면 버린다.
+    private var heldMove = Vec2.zero
+
     public init(settings: HandMouseSettings = .default) {
         self.settings = settings
         mapper = PointerMapper(settings: settings)
+        swipe = SwipeDetector(config: settings.swipeConfig)
     }
 
     // MARK: - 상태
@@ -76,6 +87,10 @@ public final class HandMouseEngine {
         let modeChanged = newSettings.clutchMode != settings.clutchMode || newSettings.clutchKey != settings.clutchKey
         settings = newSettings
         mapper.update(settings: newSettings)
+        swipe.config = newSettings.swipeConfig
+        if !newSettings.swipeEnabled {
+            swipe.resetHistory()
+        }
         guard modeChanged else { return [] }
         // 클러치 규칙이 바뀌면 안전하게 끈다.
         return transition { keyClutchOn = false }
@@ -129,18 +144,69 @@ public final class HandMouseEngine {
             handVisible = false
             // 손을 놓치면 기준점을 버려, 다시 찾았을 때 커서가 튀지 않게 한다.
             mapper.reset()
+            swipe.resetHistory()
+            heldMove = .zero
             return []
         }
         handVisible = true
         guard isEngaged else {
             mapper.reset()
+            swipe.resetHistory()
+            heldMove = .zero
             return []
         }
-        guard let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth) else {
+
+        switch swipePhase(for: sample, time: time) {
+        case .fired(let handMovedRight):
+            // 스와이프 직전 몇 프레임에 움직인 커서를 되돌리고, 멈춰 둔 이동은 버린다.
+            var actions: [MouseAction] = []
+            let rollback = recentMoves.reduce(Vec2.zero, +)
+            if rollback.length > 0 {
+                actions.append(.move(-rollback))
+            }
+            recentMoves.removeAll()
+            heldMove = .zero
+            mapper.reset()
+            // 트랙패드처럼: 손을 오른쪽으로 넘기면 왼쪽 데스크탑이 나온다.
+            let goLeft = settings.swipeNaturalDirection ? handMovedRight : !handMovedRight
+            actions.append(.switchSpace(goLeft ? .left : .right))
+            return actions
+        case .coolingDown:
+            // 넘긴 직후 손을 되돌리는 동안에는 커서도 움직이지 않는다.
+            heldMove = .zero
+            mapper.reset()
             return []
+        case .tracking:
+            if let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth) {
+                heldMove += delta
+            }
+            return []
+        case .idle:
+            let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth)
+            let held = heldMove
+            heldMove = .zero
+            // 스와이프가 아니었으면 멈춰 둔 이동을 이번 이동과 합쳐 보낸다.
+            guard delta != nil || held.length > 0 else { return [] }
+            let total = held + (delta ?? .zero)
+            recordMove(total)
+            return [.move(total)]
         }
-        recordMove(delta)
-        return [.move(delta)]
+    }
+
+    /// 이번 프레임의 스와이프 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
+    private func swipePhase(for sample: HandSample, time: Double) -> SwipePhase {
+        guard settings.swipeEnabled, pressedButtons.isEmpty else {
+            swipe.resetHistory()
+            return .idle
+        }
+        var palm: Vec2?
+        if let pose = sample.pose,
+           pose.isOpenPalm(minConfidence: settings.minConfidence, extensionRatio: settings.openPalmExtensionRatio),
+           let center = pose.palmCenter(minConfidence: settings.minConfidence) {
+            // 앞면 카메라 거울상을 보정해 '사용자 기준' 가로 위치로 바꾼다.
+            palm = Vec2(settings.mirrorX ? -center.x : center.x, center.y)
+        }
+        return swipe.process(palm: palm, time: time)
     }
 
     /// 2단계 물건 클러치용 연결점. 지금은 아무도 부르지 않는다.
@@ -200,6 +266,8 @@ public final class HandMouseEngine {
             recentMoves.removeAll()
             mapper.reset()
         }
+        swipe.resetHistory()
+        heldMove = .zero
         return actions
     }
 

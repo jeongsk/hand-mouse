@@ -75,7 +75,36 @@ public struct HandMouseSettings: Equatable {
     /// 클러치를 놓을 때 직전 몇 프레임의 이동을 되돌릴지. 손을 내리며 커서가 튀는 것을 막는다. 0이면 끈다.
     public var releaseRollbackFrames: Int = 2
 
+    // 손바닥 스와이프로 데스크탑 전환
+    /// 클러치가 켜진 동안 다섯 손가락을 편 손바닥을 옆으로 휙 넘기면 데스크탑(Space)을 넘긴다.
+    public var swipeEnabled: Bool = true
+    /// 트랙패드처럼: 손을 왼쪽으로 넘기면 오른쪽 데스크탑으로 간다. 끄면 손이 가는 쪽 데스크탑으로 간다.
+    public var swipeNaturalDirection: Bool = true
+    /// 이 시간(초) 안에 가로로 swipeMinDistance 이상 움직이면 스와이프로 본다.
+    public var swipeWindow: Double = 0.3
+    /// 스와이프로 볼 가로 이동 거리 (카메라 화면 폭 단위).
+    public var swipeMinDistance: Double = 0.15
+    /// 이 속도(카메라 화면 폭/초) 이상으로 편 손바닥이 옆으로 움직이면 커서를 멈추고 스와이프인지 지켜본다.
+    public var swipeStartSpeed: Double = 0.5
+    /// 가로 이동이 세로 이동의 몇 배 이상이어야 하는지.
+    public var swipeDirectionRatio: Double = 2.0
+    /// 한 번 넘긴 뒤 다시 넘기지 않는 시간(초). 손을 되돌리는 동작이 반대로 넘기지 않게 한다.
+    public var swipeCooldown: Double = 0.7
+    /// 손끝이 손목에서 둘째 마디보다 몇 배 멀어야 손가락을 편 것으로 볼지.
+    public var openPalmExtensionRatio: Double = 1.15
+
     public init() {}
+
+    var swipeConfig: SwipeDetector.Config {
+        var c = SwipeDetector.Config()
+        c.window = swipeWindow
+        c.minDistance = swipeMinDistance
+        c.startSpeed = swipeStartSpeed
+        c.directionRatio = swipeDirectionRatio
+        c.cooldown = swipeCooldown
+        c.maxFrameGap = maxFrameGap
+        return c
+    }
 
     public static let `default` = HandMouseSettings()
 
@@ -96,6 +125,8 @@ extension HandMouseSettings: Codable {
         case minCutoff, beta, derivativeCutoff
         case speed, lowGain, highGain, accelLowSpeed, accelHighSpeed, deadzone, mirrorX, invertY
         case releaseRollbackFrames
+        case swipeEnabled, swipeNaturalDirection, swipeWindow, swipeMinDistance, swipeStartSpeed
+        case swipeDirectionRatio, swipeCooldown, openPalmExtensionRatio
     }
 
     public init(from decoder: Decoder) throws {
@@ -123,6 +154,14 @@ extension HandMouseSettings: Codable {
         read(.mirrorX, into: &s.mirrorX)
         read(.invertY, into: &s.invertY)
         read(.releaseRollbackFrames, into: &s.releaseRollbackFrames)
+        read(.swipeEnabled, into: &s.swipeEnabled)
+        read(.swipeNaturalDirection, into: &s.swipeNaturalDirection)
+        read(.swipeWindow, into: &s.swipeWindow)
+        read(.swipeMinDistance, into: &s.swipeMinDistance)
+        read(.swipeStartSpeed, into: &s.swipeStartSpeed)
+        read(.swipeDirectionRatio, into: &s.swipeDirectionRatio)
+        read(.swipeCooldown, into: &s.swipeCooldown)
+        read(.openPalmExtensionRatio, into: &s.openPalmExtensionRatio)
         self = s
     }
 
@@ -147,5 +186,13 @@ extension HandMouseSettings: Codable {
         try c.encode(mirrorX, forKey: .mirrorX)
         try c.encode(invertY, forKey: .invertY)
         try c.encode(releaseRollbackFrames, forKey: .releaseRollbackFrames)
+        try c.encode(swipeEnabled, forKey: .swipeEnabled)
+        try c.encode(swipeNaturalDirection, forKey: .swipeNaturalDirection)
+        try c.encode(swipeWindow, forKey: .swipeWindow)
+        try c.encode(swipeMinDistance, forKey: .swipeMinDistance)
+        try c.encode(swipeStartSpeed, forKey: .swipeStartSpeed)
+        try c.encode(swipeDirectionRatio, forKey: .swipeDirectionRatio)
+        try c.encode(swipeCooldown, forKey: .swipeCooldown)
+        try c.encode(openPalmExtensionRatio, forKey: .openPalmExtensionRatio)
     }
 }

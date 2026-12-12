@@ -133,11 +133,33 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         }
         // Vision 좌표는 0~1, 왼쪽 아래 원점이다.
         // 엔진은 '카메라 화면 폭' 단위, 왼쪽 위 원점을 쓰므로 y를 뒤집고 세로를 폭 기준으로 맞춘다.
+        func convert(_ p: CGPoint) -> Vec2 {
+            Vec2(Double(p.x), (1 - Double(p.y)) * height / width)
+        }
+        // 손바닥 스와이프 판단용 관절들. 한 번에 모두 꺼낸다.
+        var pose = HandPose()
+        if let all = try? observation.recognizedPoints(.all) {
+            for (joint, name) in Self.poseJoints {
+                if let p = all[name] {
+                    pose[joint] = PoseJoint(convert(p.location), confidence: Double(p.confidence))
+                }
+            }
+        }
         let sample = HandSample(
-            point: Vec2(Double(point.location.x), (1 - Double(point.location.y)) * height / width),
-            confidence: Double(point.confidence)
+            point: convert(point.location),
+            confidence: Double(point.confidence),
+            pose: pose
         )
         onSample?(sample, time)
     }
+
+    private static let poseJoints: [(HandPoseJoint, VNHumanHandPoseObservation.JointName)] = [
+        (.wrist, .wrist),
+        (.thumbIP, .thumbIP), (.thumbTip, .thumbTip),
+        (.indexMCP, .indexMCP), (.indexPIP, .indexPIP), (.indexTip, .indexTip),
+        (.middleMCP, .middleMCP), (.middlePIP, .middlePIP), (.middleTip, .middleTip),
+        (.ringMCP, .ringMCP), (.ringPIP, .ringPIP), (.ringTip, .ringTip),
+        (.littleMCP, .littleMCP), (.littlePIP, .littlePIP), (.littleTip, .littleTip),
+    ]
 }
 #endif

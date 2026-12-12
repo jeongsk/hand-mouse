@@ -67,6 +67,10 @@ final class KeyMonitor {
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
+        // 데스크탑 전환 때 이 앱이 보낸 Control+화살표는 사용자의 키 입력이 아니다.
+        if event.getIntegerValueField(.eventSourceUserData) == CursorOutput.syntheticEventTag {
+            return
+        }
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // 시스템이 탭을 꺼 버리면 다시 켠다.
