@@ -56,6 +56,28 @@ open build/HandMouse.app
 
 `swift run`으로 바로 실행할 수도 있지만, 그러면 권한이 터미널 앱에 붙습니다. 앱 번들로 실행하는 쪽을 권합니다.
 
+## 업데이트 (명령 하나로)
+
+```sh
+./scripts/update.sh
+```
+
+받아 오기(`git pull`), 빌드, 실행 중인 앱 끄기, 설치된 앱 바꾸기, 다시 켜기를 차례로 합니다. 처음 실행하면 `/Applications`에 설치합니다 (쓸 수 없으면 `~/Applications`). 이미 설치돼 있으면 그 자리를 바꿉니다.
+
+- 새 커밋이 없고 설치된 앱이 같은 커밋이면 빌드하지 않고 "이미 최신이에요"로 끝납니다.
+- 고친 파일이 있거나 이 맥의 커밋이 원격과 갈라졌으면 받아 오지 않고 멈춥니다. 아무것도 바꾸지 않습니다.
+- `--force`: 새 커밋이 없어도 다시 빌드해서 바꿉니다.
+- `--no-pull`: 받아 오지 않고 지금 코드로 빌드해서 바꿉니다.
+- `--no-open`: 바꾼 뒤 켜지 않습니다.
+
+어디서든 짧게 쓰려면 `~/.zshrc`에 별칭을 하나 넣어 두세요 (경로는 저장소를 받은 곳으로).
+
+```sh
+alias hm-update="$HOME/hand-mouse/scripts/update.sh"
+```
+
+그다음 새 터미널에서 `hm-update`만 치면 됩니다.
+
 ## 권한
 
 처음 실행하면 아래 세 권한을 차례로 묻습니다. 거절했거나 창이 안 떴다면 메뉴 막대 아이콘의 메뉴에서 해당 설정을 열 수 있습니다.
@@ -68,16 +90,32 @@ open build/HandMouse.app
 
 권한이 하나라도 빠지면 손 조작은 자동으로 꺼지고 아이콘이 느낌표로 바뀝니다.
 
-### 권한이 자꾸 풀릴 때
+### 권한이 자꾸 풀릴 때 (고정 서명, 한 번만 설정)
 
-기본 빌드는 임시(ad-hoc) 서명이라 다시 빌드할 때마다 macOS가 다른 앱으로 보고 권한을 새로 물을 수 있습니다. 같은 인증서로 서명하면 유지됩니다.
-
-1. 키체인 접근 > 인증서 지원 > 인증서 생성에서 이름 `HandMouse Dev`, 유형 '코드 서명'으로 자체 서명 인증서를 만듭니다. (Xcode의 개인 팀 인증서 `Apple Development: …`가 있다면 그것을 써도 됩니다.)
-2. 그 이름으로 빌드합니다.
+인증서가 없으면 빌드는 임시(ad-hoc) 서명을 씁니다. 임시 서명은 빌드할 때마다 달라져서 macOS가 다른 앱으로 보고 권한을 새로 물을 수 있습니다. 같은 인증서로 서명하면 다시 빌드해도 권한이 유지됩니다.
 
 ```sh
-SIGN_IDENTITY="HandMouse Dev" ./scripts/build-app.sh
+./scripts/setup-signing.sh
 ```
+
+이 스크립트는 이 맥의 로그인 키체인에 코드 서명용 인증서 `HandMouse Dev`를 스스로 서명해서 만듭니다 (10년). 시스템 신뢰 설정은 바꾸지 않고 관리자 암호도 필요 없습니다. 만든 뒤 시험 서명까지 해 봅니다. 실행 전에 한 번 확인을 묻습니다.
+
+한 번만 할 일:
+
+1. `./scripts/setup-signing.sh`를 실행합니다. 키체인이 "codesign이 키에 접근하려고 함"을 물으면 로그인 암호를 넣고 **항상 허용**을 누르세요.
+2. `./scripts/update.sh --force`로 고정 서명 앱을 다시 설치합니다.
+3. macOS가 카메라, 손쉬운 사용, 입력 모니터링을 한 번 더 물으면 켜 주세요. 이번이 마지막입니다.
+4. 시스템 설정 > 개인정보 보호 및 보안에 예전 HandMouse 항목이 남아 있어 켜도 동작하지 않으면, 그 항목을 '-'로 지우거나 아래를 실행해 예전 기록을 지운 뒤 앱을 다시 켜세요.
+
+```sh
+tccutil reset Camera com.jeongsk.handmouse
+tccutil reset Accessibility com.jeongsk.handmouse
+tccutil reset ListenEvent com.jeongsk.handmouse
+```
+
+그 뒤로는 `build-app.sh`와 `update.sh`가 `HandMouse Dev` 인증서를 찾아 알아서 씁니다. 다른 인증서(예: Xcode의 `Apple Development: …`)를 쓰려면 `SIGN_IDENTITY="인증서 이름" ./scripts/build-app.sh`로 지정합니다. 인증서를 지우려면 `./scripts/setup-signing.sh --remove`.
+
+번들 식별자(`com.jeongsk.handmouse`)와 설치 위치는 바뀌지 않게 두었습니다. 둘 중 하나가 바뀌어도 macOS가 다른 앱으로 봅니다.
 
 ## 설정
 
