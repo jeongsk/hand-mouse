@@ -33,6 +33,10 @@ jobs:
       - name: 앱 번들 확인
         run: |
           codesign --verify --verbose build/HandMouse.app
+          test -f build/HandMouse.app/Contents/Resources/AppIcon.icns
+          iconutil -c iconset Resources/AppIcon.icns -o "$RUNNER_TEMP/AppIcon.iconset"
+          ls "$RUNNER_TEMP/AppIcon.iconset"
+          test -f "$RUNNER_TEMP/AppIcon.iconset/icon_512x512@2x.png"
           /usr/libexec/PlistBuddy -c "Print :HandMouseGitCommit" build/HandMouse.app/Contents/Info.plist
           ./scripts/update.sh --help
       - name: 업데이트 스크립트로 설치해 보기

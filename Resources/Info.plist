@@ -8,6 +8,8 @@
 	<string>HandMouse</string>
 	<key>CFBundleExecutable</key>
 	<string>HandMouse</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.jeongsk.handmouse</string>
 	<key>CFBundleInfoDictionaryVersion</key>

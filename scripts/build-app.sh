@@ -21,6 +21,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/HandMouse" "$APP/Contents/MacOS/HandMouse"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 # 어느 커밋으로 만든 앱인지 적어 둔다. update.sh가 이미 최신인지 볼 때 쓴다.
 if COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)"; then
