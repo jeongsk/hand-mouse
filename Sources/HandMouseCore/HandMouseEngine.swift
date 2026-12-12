@@ -40,10 +40,10 @@ public struct HandSample: Equatable {
     }
 }
 
-/// 클러치를 켜는 신호의 출처. 2단계 '물건 클러치'가 붙을 자리.
+/// 클러치를 켜는 신호의 출처.
 public enum ClutchSource: Hashable {
     case key
-    /// 등록한 물건을 쥐고 있음 (2단계에서 구현)
+    /// 등록한 물건을 쥐고 있음 (물건 스위치)
     case object
 }
 
@@ -101,17 +101,29 @@ public final class HandMouseEngine {
 
     // MARK: - 상태
 
-    public var isEngaged: Bool { !paused && (keyClutchOn || objectClutchOn) }
+    public var isEngaged: Bool { !paused && !activeSources.isEmpty }
 
+    /// 지금 클러치를 켜고 있는 신호들. 설정의 '켜는 방법'이 허락하지 않는 신호는 빼고 센다.
     public var activeSources: Set<ClutchSource> {
         var s: Set<ClutchSource> = []
-        if keyClutchOn { s.insert(.key) }
-        if objectClutchOn { s.insert(.object) }
+        if keyClutchOn && settings.activation.allowsKey { s.insert(.key) }
+        if objectClutchOn && settings.activation.allowsObject { s.insert(.object) }
         return s
     }
 
     public func update(settings newSettings: HandMouseSettings) -> [MouseAction] {
         let modeChanged = newSettings.clutchMode != settings.clutchMode || newSettings.clutchKey != settings.clutchKey
+        let activationChanged = newSettings.activation != settings.activation
+        var actions: [MouseAction] = []
+        if modeChanged || activationChanged {
+            // 클러치 규칙이 바뀌면 안전하게 끈다. 설정 바꾸기도 transition 안에서 해야
+            // '바뀌기 전에 켜져 있었는지'를 옳게 보고 눌린 버튼을 뗀다.
+            actions = transition {
+                keyClutchOn = false
+                if activationChanged { objectClutchOn = false }
+                settings = newSettings
+            }
+        }
         settings = newSettings
         mapper.update(settings: newSettings)
         swipe.config = newSettings.swipeConfig
@@ -131,9 +143,7 @@ public final class HandMouseEngine {
         if !newSettings.zoomEnabled {
             zoom.reset()
         }
-        guard modeChanged else { return [] }
-        // 클러치 규칙이 바뀌면 안전하게 끈다.
-        return transition { keyClutchOn = false }
+        return actions
     }
 
     // MARK: - 입력
@@ -151,19 +161,22 @@ public final class HandMouseEngine {
             clutchKeyChorded = true
         }
 
-        switch settings.clutchMode {
-        case .holdKey:
-            if clutchIs != keyClutchOn {
-                actions += transition { keyClutchOn = clutchIs }
-            }
-        case .toggleKey:
-            if !clutchWas && clutchIs {
-                clutchKeyChorded = false
-            } else if clutchWas && !clutchIs {
-                if !clutchKeyChorded {
-                    actions += transition { keyClutchOn.toggle() }
+        // '물건을 쥐면'만 고른 경우 클러치 키는 아무 일도 하지 않는다. 클릭 키는 그대로 산다.
+        if settings.activation.allowsKey {
+            switch settings.clutchMode {
+            case .holdKey:
+                if clutchIs != keyClutchOn {
+                    actions += transition { keyClutchOn = clutchIs }
                 }
-                clutchKeyChorded = false
+            case .toggleKey:
+                if !clutchWas && clutchIs {
+                    clutchKeyChorded = false
+                } else if clutchWas && !clutchIs {
+                    if !clutchKeyChorded {
+                        actions += transition { keyClutchOn.toggle() }
+                    }
+                    clutchKeyChorded = false
+                }
             }
         }
 
@@ -407,10 +420,12 @@ public final class HandMouseEngine {
         return swipe.process(palm: palm, time: time)
     }
 
-    /// 2단계 물건 클러치용 연결점. 지금은 아무도 부르지 않는다.
+    /// 물건 스위치 판정 결과를 알린다 (여유 두기를 거친 켜짐·꺼짐).
+    /// '켜는 방법'이 물건을 허락하지 않으면 켜지지 않는다.
     public func setObjectHeld(_ held: Bool) -> [MouseAction] {
-        guard held != objectClutchOn else { return [] }
-        return transition { objectClutchOn = held }
+        let value = held && settings.activation.allowsObject
+        guard value != objectClutchOn else { return [] }
+        return transition { objectClutchOn = value }
     }
 
     /// 일시 정지. 켜져 있으면 모든 출력을 멈추고 눌린 버튼을 뗀다.

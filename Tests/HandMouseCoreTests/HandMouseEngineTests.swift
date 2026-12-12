@@ -228,7 +228,7 @@ final class HandMouseEngineTests: XCTestCase {
     }
 
     func testObjectClutchHookEngagesIndependently() {
-        let e = engine()
+        let e = engine { $0.activation = .keyOrObject }
         _ = e.setObjectHeld(true)
         XCTAssertTrue(e.isEngaged)
         XCTAssertEqual(e.activeSources, [.object])

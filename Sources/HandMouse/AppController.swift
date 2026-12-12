@@ -20,6 +20,8 @@ enum AppStatus: Equatable {
 final class AppController {
     /// 메인 스레드에서 불린다.
     var onStatusChange: ((AppStatus) -> Void)?
+    /// 설정 창의 '물건 스위치' 칸이 본다. 메인 스레드 전용.
+    let objectModel = ObjectSwitchModel()
 
     private let store: SettingsStore
     private let engine: HandMouseEngine
@@ -27,6 +29,7 @@ final class AppController {
     private let keys = KeyMonitor()
     private let output = CursorOutput()
     private let engineQueue = DispatchQueue(label: "handmouse.engine", qos: .userInteractive)
+    private let profileStore = ObjectProfileStore()
 
     // 메인 스레드 전용
     private var pipelineRunning = false
@@ -34,19 +37,35 @@ final class AppController {
     private var permissionTimer: Timer?
     private var failure: String?
     private var lastStatus: AppStatus?
+    private var registration: ObjectRegistration?
+    private var registrationTimer: Timer?
+    private var countdownRemaining = 0
+    private var captureDeadline = Date.distantFuture
 
     // engineQueue 전용
     private var lastEngineStatus: AppStatus?
+    private var objectSwitch = ObjectSwitch()
+    /// 물건 등록 중에는 판정을 멈춘다.
+    private var objectDetectionSuspended = false
 
     init(settingsStore: SettingsStore) {
         store = settingsStore
-        engine = HandMouseEngine(settings: settingsStore.settings)
-        tracker.setJoint(settingsStore.settings.referenceJoint)
+        let settings = settingsStore.settings
+        engine = HandMouseEngine(settings: settings)
+        tracker.setJoint(settings.referenceJoint)
+        tracker.setObjectConfig(Self.objectWatchConfig(settings))
+        let profile = profileStore.load()
+        objectSwitch = ObjectSwitch(profile: profile, config: settings.objectSwitchConfig, sensitivity: settings.objectSensitivity)
+        objectModel.profile = profile
+        objectModel.controller = self
         settingsStore.onChange = { [weak self] settings in
             self?.apply(settings: settings)
         }
         wire()
     }
+
+    /// 지금 '켜는 방법' (메뉴 막대 안내 문구에 쓴다).
+    var activation: ActivationSource { store.settings.activation }
 
     var isPaused: Bool { paused }
 
@@ -73,10 +92,19 @@ final class AppController {
 
     func setPaused(_ value: Bool) {
         paused = value
+        if value && objectModel.isRegistering {
+            failRegistration("일시 정지해서 등록을 멈췄어요.")
+        }
         engineQueue.async { [self] in
+            if value {
+                // 다시 켤 때 물건을 쥐지 않았는데 켜져 있지 않도록 물건 판정을 처음부터 다시 한다.
+                objectSwitch.reset()
+                output.perform(engine.setObjectHeld(false))
+            }
             output.perform(engine.setPaused(value))
             tracker.isTracking = engine.isEngaged
         }
+        updateObjectWatching()
         if value {
             // 카메라도 끈다 (초록 불이 꺼진다).
             tracker.stop()
@@ -131,6 +159,14 @@ final class AppController {
                 self.engine.handleOtherKeyDown()
             }
         }
+        tracker.onObjectFeature = { [weak self] vector, time, capturing in
+            guard let self = self else { return }
+            if capturing {
+                DispatchQueue.main.async { self.handleRegistrationSample(vector) }
+            } else {
+                self.engineQueue.async { self.handleObjectCheck(vector, time: time) }
+            }
+        }
         tracker.onSample = { [weak self] sample, time in
             guard let self = self else { return }
             let screenWidth = CursorOutput.screenWidthAtCursor()
@@ -164,13 +200,19 @@ final class AppController {
         if !paused {
             tracker.start()
         }
+        updateObjectWatching()
     }
 
     private func stopPipeline() {
         pipelineRunning = false
+        if objectModel.isRegistering {
+            failRegistration("카메라가 꺼져서 등록을 멈췄어요.")
+        }
         keys.stop()
         tracker.stop()
+        updateObjectWatching()
         engineQueue.async { [self] in
+            objectSwitch.reset()
             output.perform(engine.forceDisengage())
             tracker.isTracking = false
         }
@@ -178,11 +220,207 @@ final class AppController {
 
     private func apply(settings: HandMouseSettings) {
         tracker.setJoint(settings.referenceJoint)
+        tracker.setObjectConfig(Self.objectWatchConfig(settings))
         engineQueue.async { [self] in
+            let activationChanged = engine.settings.activation != settings.activation
             output.perform(engine.update(settings: settings))
+            objectSwitch.config = settings.objectSwitchConfig
+            objectSwitch.sensitivity = settings.objectSensitivity
+            if activationChanged {
+                objectSwitch.reset()
+            }
             tracker.isTracking = engine.isEngaged
             publishEngineStatus(force: true)
         }
+        updateObjectWatching()
+        if !settings.activation.allowsObject {
+            clearLiveObjectState()
+        }
+    }
+
+    private static func objectWatchConfig(_ settings: HandMouseSettings) -> CameraHandTracker.ObjectWatchConfig {
+        var config = CameraHandTracker.ObjectWatchConfig()
+        config.interval = settings.objectCheckInterval
+        config.cropScale = settings.objectCropScale
+        return config
+    }
+
+    // MARK: - 물건 스위치
+
+    /// 메인 스레드에서 부른다. 물건을 쓰는 설정이고, 등록한 물건이 있고, 카메라가 돌 때만 물건을 확인한다.
+    private func updateObjectWatching() {
+        let watch = store.settings.activation.allowsObject
+            && objectModel.profile != nil
+            && pipelineRunning
+            && !paused
+        tracker.isWatchingObject = watch
+        if !watch {
+            clearLiveObjectState()
+        }
+    }
+
+    private func clearLiveObjectState() {
+        objectModel.liveScore = nil
+        objectModel.liveHeld = false
+        objectModel.switchOn = false
+    }
+
+    /// engineQueue에서 부른다.
+    private func handleObjectCheck(_ vector: [Float]?, time: Double) {
+        guard engine.settings.activation.allowsObject,
+              !objectDetectionSuspended,
+              objectSwitch.profile != nil else { return }
+        let check = objectSwitch.process(vector, time: time)
+        if check.changed {
+            output.perform(engine.setObjectHeld(check.isOn))
+            tracker.isTracking = engine.isEngaged
+            publishEngineStatus()
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.tracker.isWatchingObject else { return }
+            self.objectModel.liveScore = check.score
+            self.objectModel.liveHeld = check.held
+            self.objectModel.switchOn = check.isOn
+            if check.needsReRegistration {
+                self.objectModel.needsReRegistration = true
+            }
+        }
+    }
+
+    /// 설정 창의 '등록' 버튼. 쥔 손 3초, 빈손 3초를 찍는다.
+    func startObjectRegistration(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard pipelineRunning, !paused, failure == nil else {
+            objectModel.registration = .failed("카메라가 켜져 있어야 등록할 수 있어요. 권한을 확인하고 일시 정지를 풀어 주세요.")
+            return
+        }
+        stopRegistrationTimer()
+        registration = ObjectRegistration(name: trimmed.isEmpty ? "물건" : trimmed)
+        engineQueue.async { [self] in
+            // 등록하는 동안에는 물건으로 켜지지 않게 한다.
+            objectDetectionSuspended = true
+            objectSwitch.reset()
+            output.perform(engine.setObjectHeld(false))
+            tracker.isTracking = engine.isEngaged
+            publishEngineStatus()
+        }
+        clearLiveObjectState()
+        beginCountdown(.held)
+    }
+
+    func cancelObjectRegistration() {
+        guard registration != nil else { return }
+        endRegistration()
+        objectModel.registration = .idle
+    }
+
+    func clearObjectProfile() {
+        if registration != nil {
+            endRegistration()
+        }
+        profileStore.clear()
+        objectModel.profile = nil
+        objectModel.needsReRegistration = false
+        objectModel.registration = .idle
+        engineQueue.async { [self] in
+            objectSwitch.profile = nil
+            objectSwitch.reset()
+            output.perform(engine.setObjectHeld(false))
+            tracker.isTracking = engine.isEngaged
+            publishEngineStatus(force: true)
+        }
+        updateObjectWatching()
+    }
+
+    private func beginCountdown(_ phase: ObjectRegistration.Phase) {
+        tracker.isCapturingObject = false
+        stopRegistrationTimer()
+        countdownRemaining = 3
+        objectModel.registration = .countdown(phase, countdownRemaining)
+        registrationTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            self.countdownRemaining -= 1
+            if self.countdownRemaining <= 0 {
+                self.beginCapture(phase)
+            } else {
+                self.objectModel.registration = .countdown(phase, self.countdownRemaining)
+            }
+        }
+    }
+
+    private func beginCapture(_ phase: ObjectRegistration.Phase) {
+        guard let registration = registration else { return }
+        stopRegistrationTimer()
+        objectModel.registration = .capturing(phase, registration.currentCount, registration.samplesPerPhase)
+        captureDeadline = Date().addingTimeInterval(10)
+        tracker.isCapturingObject = true
+        registrationTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self = self, Date() > self.captureDeadline else { return }
+            self.failRegistration("손을 찾지 못했어요. 손이 카메라에 잘 보이게 하고 다시 등록해 주세요.")
+        }
+    }
+
+    /// 메인 스레드에서 부른다. 등록용으로 찍은 특징값 하나.
+    private func handleRegistrationSample(_ vector: [Float]?) {
+        guard case .capturing(let phase, _, _) = objectModel.registration,
+              var current = registration,
+              let vector = vector else { return }
+        let phaseDone = current.add(vector)
+        registration = current
+        if !phaseDone {
+            objectModel.registration = .capturing(phase, current.currentCount, current.samplesPerPhase)
+        } else if current.phase == .empty {
+            beginCountdown(.empty)
+        } else {
+            finishRegistration(current)
+        }
+    }
+
+    private func finishRegistration(_ done: ObjectRegistration) {
+        let profile: ObjectProfile
+        do {
+            profile = try done.finish()
+            try profileStore.save(profile)
+        } catch {
+            failRegistration("등록하지 못했어요. \(error.localizedDescription)")
+            return
+        }
+        objectModel.profile = profile
+        objectModel.needsReRegistration = false
+        engineQueue.async { [self] in
+            objectSwitch.profile = profile
+            objectSwitch.reset()
+        }
+        endRegistration()
+        let heldPercent = Int((profile.heldAccuracy * 100).rounded())
+        let emptyPercent = Int((profile.emptyAccuracy * 100).rounded())
+        var message = "'\(profile.name)' 등록을 마쳤어요. 시험해 보니 쥔 손은 \(heldPercent)%, 빈손은 \(emptyPercent)% 맞혔어요."
+        if profile.margin <= 0 || min(profile.heldAccuracy, profile.emptyAccuracy) < 0.9 {
+            message += " 빈손과 잘 구분되지 않아요. 색이 눈에 띄는 물건을 쓰거나 색 스티커를 붙여 다시 등록해 보세요."
+        }
+        objectModel.registration = .finished(message)
+        updateObjectWatching()
+    }
+
+    private func failRegistration(_ message: String) {
+        endRegistration()
+        objectModel.registration = .failed(message)
+    }
+
+    /// 등록을 끝내고 판정을 다시 켠다. 결과 표시는 부른 쪽이 정한다.
+    private func endRegistration() {
+        stopRegistrationTimer()
+        tracker.isCapturingObject = false
+        registration = nil
+        engineQueue.async { [self] in
+            objectDetectionSuspended = false
+            objectSwitch.reset()
+        }
+    }
+
+    private func stopRegistrationTimer() {
+        registrationTimer?.invalidate()
+        registrationTimer = nil
     }
 
     /// engineQueue에서 부른다. 바뀐 경우에만 메인으로 넘긴다.

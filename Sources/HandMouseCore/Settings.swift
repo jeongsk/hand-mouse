@@ -38,6 +38,8 @@ public enum HandJoint: String, Codable, CaseIterable, Identifiable {
 /// 앱 설정. 새 항목이 생겨도 예전 저장값을 읽을 수 있도록 없는 키는 기본값으로 채운다.
 public struct HandMouseSettings: Equatable {
     // 클러치와 클릭 키
+    /// 클러치를 켜는 방법: 키, 등록한 물건, 둘 중 하나.
+    public var activation: ActivationSource = .key
     public var clutchMode: ClutchMode = .holdKey
     public var clutchKey: ModifierKey = .leftOption
     public var leftClickKey: ModifierKey = .leftCommand
@@ -142,7 +144,26 @@ public struct HandMouseSettings: Equatable {
     /// 'OK' 손 모양이 이 프레임 수만큼 이어져야 확대·축소 모드에 들어간다.
     public var zoomEnterFrames: Int = 4
 
+    // 물건 스위치
+    /// 물건을 쥐었는지 확인하는 간격(초). 손 추적은 매 프레임, 물건 확인은 이 간격으로만 돈다.
+    public var objectCheckInterval: Double = 0.35
+    /// 연속 이 횟수만큼 '쥠'으로 판정되면 켠다.
+    public var objectOnCount: Int = 2
+    /// 마지막 '쥠' 판정에서 이 시간(초)이 지나도록 다시 '쥠'이 없으면 끈다. 잠깐 가려져도 끊기지 않게 하는 여유.
+    public var objectOffDelay: Double = 1.0
+    /// 판정 기준에 더하는 값. 올리면 더 쉽게 켜지고(못 켜짐이 줄고), 내리면 덜 켜진다(잘못 켜짐이 준다).
+    public var objectSensitivity: Double = 0
+    /// 손을 감싸는 사각형을 몇 배로 넓혀 잘라 볼지. 펜이 손 밖으로 길게 나오면 키운다.
+    public var objectCropScale: Double = 1.8
+
     public init() {}
+
+    public var objectSwitchConfig: ObjectSwitchDebouncer.Config {
+        var c = ObjectSwitchDebouncer.Config()
+        c.onCount = objectOnCount
+        c.offDelay = objectOffDelay
+        return c
+    }
 
     var backForwardConfig: SwipeDetector.Config {
         var c = SwipeDetector.Config()
@@ -205,7 +226,7 @@ public struct HandMouseSettings: Equatable {
 
 extension HandMouseSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case clutchMode, clutchKey, leftClickKey, rightClickKey
+        case activation, clutchMode, clutchKey, leftClickKey, rightClickKey
         case referenceJoint, minConfidence, maxFrameGap
         case minCutoff, beta, derivativeCutoff
         case speed, lowGain, highGain, accelLowSpeed, accelHighSpeed, deadzone, mirrorX, invertY
@@ -217,6 +238,7 @@ extension HandMouseSettings: Codable {
         case backForwardEnabled, backForwardNaturalDirection, backForwardWindow, backForwardMinDistance
         case backForwardStartSpeed, backForwardDirectionRatio, backForwardCooldown
         case zoomEnabled, zoomStepSize, zoomMinInterval, zoomEnterFrames
+        case objectCheckInterval, objectOnCount, objectOffDelay, objectSensitivity, objectCropScale
     }
 
     public init(from decoder: Decoder) throws {
@@ -225,6 +247,7 @@ extension HandMouseSettings: Codable {
         func read<T: Decodable>(_ key: CodingKeys, into value: inout T) {
             if let v = try? c.decodeIfPresent(T.self, forKey: key) { value = v }
         }
+        read(.activation, into: &s.activation)
         read(.clutchMode, into: &s.clutchMode)
         read(.clutchKey, into: &s.clutchKey)
         read(.leftClickKey, into: &s.leftClickKey)
@@ -271,11 +294,17 @@ extension HandMouseSettings: Codable {
         read(.zoomStepSize, into: &s.zoomStepSize)
         read(.zoomMinInterval, into: &s.zoomMinInterval)
         read(.zoomEnterFrames, into: &s.zoomEnterFrames)
+        read(.objectCheckInterval, into: &s.objectCheckInterval)
+        read(.objectOnCount, into: &s.objectOnCount)
+        read(.objectOffDelay, into: &s.objectOffDelay)
+        read(.objectSensitivity, into: &s.objectSensitivity)
+        read(.objectCropScale, into: &s.objectCropScale)
         self = s
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(activation, forKey: .activation)
         try c.encode(clutchMode, forKey: .clutchMode)
         try c.encode(clutchKey, forKey: .clutchKey)
         try c.encode(leftClickKey, forKey: .leftClickKey)
@@ -322,5 +351,10 @@ extension HandMouseSettings: Codable {
         try c.encode(zoomStepSize, forKey: .zoomStepSize)
         try c.encode(zoomMinInterval, forKey: .zoomMinInterval)
         try c.encode(zoomEnterFrames, forKey: .zoomEnterFrames)
+        try c.encode(objectCheckInterval, forKey: .objectCheckInterval)
+        try c.encode(objectOnCount, forKey: .objectOnCount)
+        try c.encode(objectOffDelay, forKey: .objectOffDelay)
+        try c.encode(objectSensitivity, forKey: .objectSensitivity)
+        try c.encode(objectCropScale, forKey: .objectCropScale)
     }
 }

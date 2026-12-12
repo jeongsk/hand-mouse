@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if case .needsPermission(let missing) = status {
             updatePermissionItems(missing: missing)
         }
+        // '켜는 방법'이나 등록한 물건이 바뀌었을 수 있으니 안내 문구를 새로 쓴다.
+        show(status)
     }
 
     private func updatePermissionItems(missing: [Permission]) {
@@ -115,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             text = "일시 정지됨"
         case .ready:
             symbol = "hand.raised"
-            text = "대기 중: \(store.settings.clutchKey.displayName) 키를 \(store.settings.clutchMode == .holdKey ? "누르는 동안" : "눌러") 조작"
+            text = readyText()
         case .active(let handVisible):
             symbol = "hand.raised.fill"
             text = handVisible ? "조작 중" : "조작 중: 손이 보이지 않아요"
@@ -131,6 +133,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             updatePermissionItems(missing: missing)
         } else {
             updatePermissionItems(missing: [])
+        }
+    }
+
+    private func readyText() -> String {
+        let settings = store.settings
+        let keyText = "\(settings.clutchKey.displayName) 키를 \(settings.clutchMode == .holdKey ? "누르는 동안" : "눌러") 조작"
+        let objectName = controller.objectModel.profile?.name
+        switch settings.activation {
+        case .key:
+            return "대기 중: " + keyText
+        case .object:
+            if let name = objectName {
+                return "대기 중: \(name)을(를) 쥐면 조작"
+            }
+            return "물건을 아직 등록하지 않았어요. 설정에서 등록해 주세요."
+        case .keyOrObject:
+            if let name = objectName {
+                return "대기 중: \(keyText), 또는 \(name)을(를) 쥐면 조작"
+            }
+            return "대기 중: " + keyText + " (물건은 아직 등록 전)"
         }
     }
 
@@ -162,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() {
         if settingsWindow == nil {
-            let host = NSHostingController(rootView: SettingsView(store: store))
+            let host = NSHostingController(rootView: SettingsView(store: store, objectModel: controller.objectModel))
             let window = NSWindow(contentViewController: host)
             window.title = "HandMouse 설정"
             window.styleMask = [.titled, .closable]

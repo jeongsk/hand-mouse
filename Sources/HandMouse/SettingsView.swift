@@ -4,9 +4,12 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
+    @ObservedObject var objectModel: ObjectSwitchModel
 
     var body: some View {
         Form {
+            objectSection
+
             Section("클러치와 클릭") {
                 Picker("클러치 방식", selection: $store.settings.clutchMode) {
                     ForEach(ClutchMode.allCases) { Text($0.displayName).tag($0) }
@@ -118,6 +121,111 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 860)
+    }
+
+    // MARK: - 물건 스위치
+
+    @ViewBuilder
+    private var objectSection: some View {
+        Section("켜는 방법과 물건 스위치") {
+            Picker("손 조작을 켜는 방법", selection: $store.settings.activation) {
+                ForEach(ActivationSource.allCases) { Text($0.displayName).tag($0) }
+            }
+
+            if let profile = objectModel.profile {
+                HStack {
+                    Text("등록한 물건")
+                    Spacer()
+                    Text(profile.name).foregroundColor(.secondary)
+                }
+                Text("등록할 때 시험 결과: 쥔 손 \(percent(profile.heldAccuracy)), 빈손 \(percent(profile.emptyAccuracy))")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else {
+                Text("아직 등록한 물건이 없어요.")
+                    .foregroundColor(.secondary)
+            }
+            if objectModel.needsReRegistration {
+                Text("카메라 판정 방식이 바뀌어 지금 등록으로는 알아보지 못해요. 다시 등록해 주세요.")
+                    .foregroundColor(.red)
+            }
+
+            HStack {
+                TextField("물건 이름", text: $objectModel.draftName)
+                    .disabled(objectModel.isRegistering)
+                if objectModel.isRegistering {
+                    Button("취소") { objectModel.cancelRegistration() }
+                } else {
+                    Button(objectModel.profile == nil ? "등록" : "다시 등록") { objectModel.startRegistration() }
+                    if objectModel.profile != nil {
+                        Button("지우기") { objectModel.clearProfile() }
+                    }
+                }
+            }
+            registrationText
+
+            if store.settings.activation.allowsObject, objectModel.profile != nil, !objectModel.isRegistering {
+                HStack {
+                    Text("지금 판정")
+                    Spacer()
+                    Text(liveText)
+                        .monospacedDigit()
+                        .foregroundColor(objectModel.switchOn ? .green : .secondary)
+                }
+            }
+
+            LabeledSlider(title: "민감도 (높일수록 쥐었다고 쉽게 판단)", value: $store.settings.objectSensitivity, range: -0.15...0.15, format: "%+.2f")
+            LabeledSlider(title: "확인 간격", value: $store.settings.objectCheckInterval, range: 0.2...1.0, format: "%.2f초")
+            Stepper(
+                "켜지기까지 연속으로 알아본 횟수: \(store.settings.objectOnCount)",
+                value: $store.settings.objectOnCount,
+                in: 1...5
+            )
+            LabeledSlider(title: "놓은 뒤 꺼지기까지", value: $store.settings.objectOffDelay, range: 0.3...3, format: "%.1f초")
+            LabeledSlider(title: "손 주변을 볼 크기 (손 크기 대비)", value: $store.settings.objectCropScale, range: 1.2...3, format: "%.1f배")
+            Text("등록을 누르면 3초 뒤부터 물건을 쥔 손을 3초 찍고, 다시 3초 뒤 빈손을 3초 찍어요. 찍는 동안 손을 천천히 돌려 주세요. 물건을 쥔 동안에는 클러치 키를 누른 것과 같아서 클릭 키가 살아나요. 사진은 저장하지 않고 숫자로 된 특징값만 이 맥에 저장해요.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var registrationText: some View {
+        switch objectModel.registration {
+        case .idle:
+            EmptyView()
+        case .countdown(let phase, let seconds):
+            Text("\(seconds)초 뒤 \(phaseText(phase)) 찍어요.")
+                .foregroundColor(.orange)
+        case .capturing(let phase, let count, let total):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(phaseText(phase)) 찍는 중이에요. 손을 천천히 돌려 주세요.")
+                    .foregroundColor(.orange)
+                ProgressView(value: Double(count), total: Double(max(total, 1)))
+            }
+        case .finished(let message):
+            Text(message).foregroundColor(.green)
+        case .failed(let message):
+            Text(message).foregroundColor(.red)
+        }
+    }
+
+    private func phaseText(_ phase: ObjectRegistration.Phase) -> String {
+        switch phase {
+        case .held: return "\(objectModel.draftName)을(를) 쥔 손을"
+        case .empty, .done: return "빈손을"
+        }
+    }
+
+    private var liveText: String {
+        let state = objectModel.switchOn ? "켜짐" : "꺼짐"
+        guard let score = objectModel.liveScore else { return "손이 안 보여요 · \(state)" }
+        let held = objectModel.liveHeld ? "쥐었어요" : "빈손"
+        return "\(held) (점수 \(String(format: "%.2f", score))) · \(state)"
+    }
+
+    private func percent(_ value: Double) -> String {
+        "\(Int((value * 100).rounded()))%"
     }
 
     private func keyPicker(_ title: String, selection: Binding<ModifierKey>) -> some View {
