@@ -37,6 +37,7 @@ struct SettingsView: View {
             }
 
             Section("포인터") {
+                Toggle("손바닥·두 손가락·주먹일 때는 커서 멈추기 (검지로 가리킬 때만 움직임)", isOn: $store.settings.freezeCursorOnGestureShapes)
                 LabeledSlider(title: "속도", value: $store.settings.speed, range: 0.3...3, format: "%.2f배")
                 LabeledSlider(title: "천천히 움직일 때 감도", value: $store.settings.lowGain, range: 0.3...5, format: "%.1f")
                 LabeledSlider(title: "빠르게 움직일 때 감도", value: $store.settings.highGain, range: 2...20, format: "%.1f")

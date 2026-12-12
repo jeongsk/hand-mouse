@@ -88,6 +88,8 @@ public final class HandMouseEngine {
     private var zoom: PinchZoomTracker
     /// 마지막으로 손을 또렷하게 본 시간. 빠르게 움직여 흐려진 프레임 한두 장 때문에 제스처를 버리지 않으려고 쓴다.
     private var lastHandTime: Double?
+    /// 손바닥·두 손가락·주먹 모양이 이어진 프레임 수.
+    private var stillShapeFrames = 0
 
     /// 손모양 가이드에 보여 줄 이번 프레임의 손 정보와 엔진 상태.
     public private(set) var readout = HandReadout()
@@ -258,6 +260,14 @@ public final class HandMouseEngine {
             return []
         }
         readout.mode = .pointer
+        if settings.freezeCursorOnGestureShapes && readout.shape.holdsCursorStill {
+            stillShapeFrames += 1
+        } else {
+            stillShapeFrames = 0
+        }
+        let enterFrames = max(1, settings.freezeShapeFrames)
+        let holdStill = stillShapeFrames >= enterFrames
+        let holdStillBegan = stillShapeFrames == enterFrames
 
         // 확대·축소가 가장 먼저다. 확대·축소 모드 중에는 커서, 스크롤, 스와이프를 모두 멈춘다.
         // (엄지를 크게 벌리면 편 손바닥처럼 보일 수 있어, 모드 중에는 스와이프를 보지 않는다.)
@@ -371,11 +381,26 @@ public final class HandMouseEngine {
             return []
         case .tracking:
             readout.mode = flickTracking ? .flickWatching : .swipeWatching
+            if holdStill {
+                // 커서를 멈춰 두는 모양이면, 스와이프가 아니어도 나중에 풀어 줄 이동을 모으지 않는다.
+                let actions = holdStillBegan ? rollbackRecentMoves() : []
+                heldMove = .zero
+                mapper.reset()
+                return actions
+            }
             if let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth) {
                 heldMove += delta
             }
             return []
         case .idle:
+            if holdStill {
+                // 손바닥·두 손가락·주먹: 커서를 그 자리에 둔다. 모양이 바뀌던 몇 프레임의 이동도 되돌린다.
+                readout.mode = .holdingStill
+                let actions = holdStillBegan ? rollbackRecentMoves() : []
+                heldMove = .zero
+                mapper.reset()
+                return actions
+            }
             readout.mode = .pointer
             let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth)
             let held = heldMove
@@ -415,6 +440,7 @@ public final class HandMouseEngine {
         resetTwoFinger()
         zoom.reset()
         heldMove = .zero
+        stillShapeFrames = 0
     }
 
     /// 손바닥 중심(사용자 기준 x)과, 검지·중지만 편 손 모양인지.

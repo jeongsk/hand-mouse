@@ -177,6 +177,8 @@ final class BackForwardAndZoomEngineTests: XCTestCase {
         s.minCutoff = 10_000
         s.beta = 0
         s.deadzone = 0
+        // 이 테스트들은 제스처 판단만 본다. 모양에 따라 커서를 멈추는 규칙은 HoldStillShapeTests에서 본다.
+        s.freezeCursorOnGestureShapes = false
         configure(&s)
         let e = HandMouseEngine(settings: s)
         _ = e.handleModifiers(.pressing(.leftOption))

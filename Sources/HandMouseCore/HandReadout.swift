@@ -28,6 +28,14 @@ public enum HandShape: String, Equatable, Codable {
         case .other: return "그 밖의 모양"
         }
     }
+
+    /// 이 모양일 때는 커서를 움직이지 않는다 (설정에서 끌 수 있다).
+    public var holdsCursorStill: Bool {
+        switch self {
+        case .openPalm, .twoFinger, .fist: return true
+        default: return false
+        }
+    }
 }
 
 /// 이번 프레임에 엔진이 한 일. 가이드의 큰 글씨로 보여 준다.
@@ -50,6 +58,8 @@ public enum GestureMode: String, Equatable, Codable {
     case zooming
     /// 방금 제스처를 보내고 쉬는 중.
     case coolingDown
+    /// 손바닥·두 손가락·주먹 모양이라 커서를 멈춰 둔 상태.
+    case holdingStill
 
     public var displayName: String {
         switch self {
@@ -62,6 +72,7 @@ public enum GestureMode: String, Equatable, Codable {
         case .scrolling: return "스크롤"
         case .zooming: return "확대·축소"
         case .coolingDown: return "잠깐 쉬는 중"
+        case .holdingStill: return "커서 멈춤"
         }
     }
 }

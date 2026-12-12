@@ -98,6 +98,10 @@ public struct HandMouseSettings: Equatable {
 
     /// 클러치를 놓을 때 직전 몇 프레임의 이동을 되돌릴지. 손을 내리며 커서가 튀는 것을 막는다. 0이면 끈다.
     public var releaseRollbackFrames: Int = 2
+    /// 손바닥·두 손가락·주먹 모양일 때는 커서를 멈춘다. 검지로 가리키는 손일 때만 커서가 움직인다.
+    public var freezeCursorOnGestureShapes: Bool = true
+    /// 그 모양이 이 프레임 수만큼 이어져야 커서를 멈춘다. 한 프레임 잘못 본 것으로 커서가 끊기지 않게 한다.
+    public var freezeShapeFrames: Int = 2
 
     // 손바닥 스와이프로 데스크탑 전환
     /// 클러치가 켜진 동안 다섯 손가락을 편 손바닥을 옆으로 휙 넘기면 데스크탑(Space)을 넘긴다.
@@ -270,6 +274,7 @@ extension HandMouseSettings: Codable {
         case zoomEnabled, zoomStepSize, zoomMinInterval, zoomEnterFrames
         case objectCheckInterval, objectOnCount, objectOffDelay, objectSensitivity, objectCropScale
         case guideEnabled, guidePosition, guideScale
+        case freezeCursorOnGestureShapes, freezeShapeFrames
     }
 
     public init(from decoder: Decoder) throws {
@@ -333,6 +338,8 @@ extension HandMouseSettings: Codable {
         read(.guideEnabled, into: &s.guideEnabled)
         read(.guidePosition, into: &s.guidePosition)
         read(.guideScale, into: &s.guideScale)
+        read(.freezeCursorOnGestureShapes, into: &s.freezeCursorOnGestureShapes)
+        read(.freezeShapeFrames, into: &s.freezeShapeFrames)
         self = s
     }
 
@@ -393,5 +400,7 @@ extension HandMouseSettings: Codable {
         try c.encode(guideEnabled, forKey: .guideEnabled)
         try c.encode(guidePosition, forKey: .guidePosition)
         try c.encode(guideScale, forKey: .guideScale)
+        try c.encode(freezeCursorOnGestureShapes, forKey: .freezeCursorOnGestureShapes)
+        try c.encode(freezeShapeFrames, forKey: .freezeShapeFrames)
     }
 }

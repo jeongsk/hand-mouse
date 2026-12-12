@@ -143,6 +143,7 @@ final class GuideView: NSView {
         case .pointer: return cyan
         case .swipeWatching, .flickWatching, .scrolling, .zooming: return green
         case .coolingDown: return amber
+        case .holdingStill: return NSColor(white: 0.92, alpha: 1)
         }
     }
 
@@ -217,7 +218,11 @@ final class GuideView: NSView {
         if settings.backForwardEnabled { two.append("옆으로 휙 뒤로/앞으로") }
         if !two.isEmpty { lines.append("✌️ 두 손가락: " + two.joined(separator: " · ")) }
         if settings.zoomEnabled { lines.append("👌 OK 손 + 엄지·검지 벌리기: 확대·축소") }
-        lines.append("☝️ 검지: 커서")
+        if settings.freezeCursorOnGestureShapes {
+            lines.append("☝️ 검지만 커서 · ✊ 주먹은 멈춤")
+        } else {
+            lines.append("☝️ 검지: 커서")
+        }
         return Array(lines.prefix(4))
     }
 
