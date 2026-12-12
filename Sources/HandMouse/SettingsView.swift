@@ -6,9 +6,13 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var objectModel: ObjectSwitchModel
     @ObservedObject var updater: UpdateController
+    /// 보정 마법사를 연다.
+    var openCalibration: () -> Void = {}
 
     var body: some View {
         Form {
+            calibrationSection
+
             objectSection
 
             Section("손모양 가이드") {
@@ -45,6 +49,7 @@ struct SettingsView: View {
                 LabeledSlider(title: "떨림 거르기 (낮을수록 강하게 거름)", value: $store.settings.minCutoff, range: 0.1...5, format: "%.2f Hz")
                 LabeledSlider(title: "빠른 움직임 반응 (클수록 지연이 줄어듦)", value: $store.settings.beta, range: 0...60, format: "%.1f")
                 LabeledSlider(title: "미세 떨림 무시", value: $store.settings.deadzone, range: 0...0.005, format: "%.4f")
+                LabeledSlider(title: "위아래 감도 (좌우 대비)", value: $store.settings.verticalGain, range: 0.5...2.5, format: "%.2f배")
                 Toggle("가로 방향 뒤집기 (앞면 카메라 거울상 보정)", isOn: $store.settings.mirrorX)
                 Toggle("세로 방향 뒤집기", isOn: $store.settings.invertY)
                 Stepper(
@@ -52,6 +57,17 @@ struct SettingsView: View {
                     value: $store.settings.releaseRollbackFrames,
                     in: 0...5
                 )
+            }
+
+            Section("정밀 모드 (엄지를 접으면 느리게)") {
+                Toggle("켜기", isOn: $store.settings.precisionEnabled)
+                LabeledSlider(title: "정밀 모드 속도", value: $store.settings.precisionFactor, range: 0.1...0.8, format: "%.2f배")
+                LabeledSlider(title: "엄지 접은 판단 (클수록 덜 접어도 켜짐)", value: $store.settings.precisionEnterSpread, range: 0.2...1.4, format: "%.2f")
+                LabeledSlider(title: "엄지 편 판단 (클수록 더 펴야 꺼짐)", value: $store.settings.precisionExitSpread, range: 0.25...1.6, format: "%.2f")
+                Toggle("엄지가 가려 안 보이면 접은 것으로 보기", isOn: $store.settings.precisionThumbUnseenIsFolded)
+                Text("검지로 가리키는 동안 엄지를 손바닥 쪽으로 접으면 커서가 느려져 작은 버튼도 정확히 누를 수 있어요. 엄지를 다시 펴면 평소 속도로 돌아와요. 손모양 가이드에 '정밀 포인터'로 보여요. 두 판단 값 사이에서는 지금 상태를 그대로 둬서 깜빡이지 않아요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             Section("손바닥 스와이프로 데스크탑 넘기기") {
@@ -141,6 +157,33 @@ struct SettingsView: View {
     // MARK: - 업데이트
 
     @ViewBuilder
+    private var calibrationSection: some View {
+        Section("손 보정") {
+            HStack {
+                Button("보정 마법사 열기…") { openCalibration() }
+                Spacer()
+                Button("보정 값 되돌리기") {
+                    store.settings = store.settings.resettingCalibration()
+                }
+                .disabled(store.settings.calibratedAt == 0)
+            }
+            Text(calibrationStatusText)
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
+    private var calibrationStatusText: String {
+        let at = store.settings.calibratedAt
+        let base = "손을 몇 가지 모양으로 몇 초씩 보여 주면, 손 높이와 카메라 각도에 맞춰 커서 감도, 손 모양 기준, 정밀 모드 기준을 맞춰요."
+        guard at > 0 else { return base + " 아직 보정하지 않았어요." }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return base + " 마지막 보정: " + formatter.string(from: Date(timeIntervalSince1970: at)) + ". '보정 값 되돌리기'는 보정이 바꾼 값만 기본값으로 돌려요."
+    }
+
     private var updateSection: some View {
         Section("업데이트") {
             HStack {

@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lastReportedActive: Bool?
     private var updatePopover: NSPopover?
     private var updatePopoverCloseWork: DispatchWorkItem?
+    private var calibration: CalibrationWindowController?
+    /// 보정 마법사를 처음 한 번 권했는지. 이 키가 없으면 준비가 끝났을 때 한 번 연다.
+    private static let calibrationOfferedKey = "CalibrationOffered.v1"
 
     private let statusLine = NSMenuItem(title: "시작하는 중…", action: nil, keyEquivalent: "")
     private let pauseItem = NSMenuItem(title: "일시 정지", action: #selector(togglePause), keyEquivalent: "")
@@ -38,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         controller = AppController(settingsStore: store)
+        calibration = CalibrationWindowController(controller: controller) { [weak self] in
+            self?.store.settings ?? .default
+        }
         controller.onStatusChange = { [weak self] status in
             self?.show(status)
         }
@@ -83,6 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         updateItem.target = self
         menu.addItem(updateItem)
+        let calibrate = NSMenuItem(title: "손 보정…", action: #selector(openCalibration), keyEquivalent: "")
+        calibrate.target = self
+        menu.addItem(calibrate)
         let settings = NSMenuItem(title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -146,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         statusLine.title = text
         reportActivity(newStatus)
+        offerCalibrationIfNeeded(newStatus)
         pauseItem.title = controller.isPaused ? "다시 시작" : "일시 정지"
         if case .needsPermission(let missing) = newStatus {
             updatePermissionItems(missing: missing)
@@ -242,10 +252,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 
+    /// 이 업데이트 뒤 처음 준비가 끝났을 때 보정 마법사를 한 번 권한다. 이미 보정했으면 권하지 않는다.
+    private func offerCalibrationIfNeeded(_ status: AppStatus) {
+        guard status == .ready else { return }
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.calibrationOfferedKey) else { return }
+        defaults.set(true, forKey: Self.calibrationOfferedKey)
+        guard store.settings.calibratedAt == 0 else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.openCalibration()
+        }
+    }
+
+    @objc private func openCalibration() {
+        calibration?.show()
+    }
+
     @objc private func openSettings() {
         updater.refreshAutoUpdateState()
         if settingsWindow == nil {
-            let host = NSHostingController(rootView: SettingsView(store: store, objectModel: controller.objectModel, updater: updater))
+            let host = NSHostingController(rootView: SettingsView(
+                store: store,
+                objectModel: controller.objectModel,
+                updater: updater,
+                openCalibration: { [weak self] in self?.openCalibration() }
+            ))
             let window = NSWindow(contentViewController: host)
             window.title = "HandMouse 설정"
             window.styleMask = [.titled, .closable]

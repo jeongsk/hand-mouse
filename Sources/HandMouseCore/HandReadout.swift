@@ -48,6 +48,8 @@ public enum GestureMode: String, Equatable, Codable {
     case lowConfidence
     /// 커서를 움직인다.
     case pointer
+    /// 엄지를 접어 커서를 느리게 움직인다 (정밀 모드).
+    case precisionPointer
     /// 편 손바닥이 빠르게 움직여 스와이프인지 지켜보는 중 (커서를 잠시 멈춤).
     case swipeWatching
     /// 두 손가락이 옆으로 빠르게 움직여 뒤로/앞으로인지 지켜보는 중.
@@ -67,6 +69,7 @@ public enum GestureMode: String, Equatable, Codable {
         case .searching: return "손을 찾는 중"
         case .lowConfidence: return "손이 흐릿해요"
         case .pointer: return "포인터"
+        case .precisionPointer: return "정밀 포인터"
         case .swipeWatching: return "손바닥 넘기는 중"
         case .flickWatching: return "두 손가락 넘기는 중"
         case .scrolling: return "스크롤"
@@ -122,6 +125,10 @@ public struct HandReadout: Equatable {
     public var fingers: [Finger: FingerState] = [:]
     /// 엄지를 벌렸는지 (보이지 않으면 nil).
     public var thumbOut: Bool?
+    /// 엄지 벌어짐 (엄지 끝~새끼 뿌리 거리 / 손바닥 폭). 보이지 않으면 nil.
+    public var thumbSpread: Double?
+    /// 정밀 모드(엄지를 접어 커서를 느리게)인지.
+    public var precision = false
     public var shape: HandShape = .none
     public var mode: GestureMode = .off
     /// 마지막으로 보낸 제스처와 그 시간(초, 프레임 시간).
@@ -135,6 +142,27 @@ public struct HandReadout: Equatable {
     public var minConfidence: Double = 0.3
 
     public init() {}
+
+    /// 한 프레임의 손 추적 결과로 손 정보(관절, 손가락 상태, 손 모양)를 채운다. 엔진 상태(mode, engaged)는 건드리지 않는다.
+    public mutating func fill(from sample: HandSample?, settings: HandMouseSettings, time: Double) {
+        self.time = time
+        minConfidence = settings.minConfidence
+        pose = sample?.pose
+        pointer = sample?.point
+        if let h = sample?.frameHeight, h > 0 { frameHeight = h }
+        guard let pose = sample?.pose, let sample = sample, sample.confidence >= settings.minConfidence else {
+            fingers = [:]
+            thumbOut = nil
+            thumbSpread = nil
+            shape = .none
+            return
+        }
+        let c = settings.minConfidence
+        fingers = pose.fingerStates(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
+        thumbOut = pose.isThumbOut(minConfidence: c, spreadRatio: 0.9)
+        thumbSpread = pose.thumbSpread(minConfidence: c)
+        shape = pose.shape(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
+    }
 
     /// 방금(within초 안에) 제스처를 보냈으면 그 제스처.
     public func recentEvent(within seconds: Double) -> GestureEvent? {

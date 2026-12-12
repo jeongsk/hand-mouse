@@ -25,6 +25,8 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     var onSample: ((HandSample?, Double) -> Void)?
     /// 물건 판정용 특징값(손을 못 찾으면 nil), 프레임 시간, 등록용으로 찍은 것인지. 카메라 큐에서 불린다.
     var onObjectFeature: (([Float]?, Double, Bool) -> Void)?
+    /// 보정 마법사가 손을 기록하는 동안 매 프레임 불린다 (클러치와 상관없이). 카메라 큐에서 불린다.
+    var onCalibrationSample: ((HandSample?, Double) -> Void)?
 
     /// 물건 확인 설정. 앱 컨트롤러가 정한다.
     struct ObjectWatchConfig {
@@ -46,6 +48,7 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     private var tracking = false
     private var watching = false
     private var capturing = false
+    private var calibrating = false
     private var objectConfig = ObjectWatchConfig()
     private let extractor = ObjectFeatureExtractor()
     // 영상 큐 전용
@@ -73,15 +76,21 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         set { lock.lock(); capturing = newValue; lock.unlock() }
     }
 
+    /// 보정 마법사가 열려 있는 동안 켠다. 클러치가 꺼져 있어도 손 추적을 매 프레임 돌린다.
+    var isCalibrating: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return calibrating }
+        set { lock.lock(); calibrating = newValue; lock.unlock() }
+    }
+
     func setObjectConfig(_ config: ObjectWatchConfig) {
         lock.lock()
         objectConfig = config
         lock.unlock()
     }
 
-    private func snapshot() -> (tracking: Bool, watching: Bool, capturing: Bool, config: ObjectWatchConfig) {
+    private func snapshot() -> (tracking: Bool, watching: Bool, capturing: Bool, calibrating: Bool, config: ObjectWatchConfig) {
         lock.lock(); defer { lock.unlock() }
-        return (tracking, watching, capturing, objectConfig)
+        return (tracking, watching, capturing, calibrating, objectConfig)
     }
 
     func setJoint(_ j: HandJoint) {
@@ -154,11 +163,11 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let state = snapshot()
-        guard state.tracking || state.watching || state.capturing,
+        guard state.tracking || state.watching || state.capturing || state.calibrating,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         // 물건만 기다리는 동안에는 손 추적을 1초에 10번만 돌린다 (CPU 절약).
-        if !state.tracking && !state.capturing && time >= lastHandFrameTime && time - lastHandFrameTime < 0.095 {
+        if !state.tracking && !state.capturing && !state.calibrating && time >= lastHandFrameTime && time - lastHandFrameTime < 0.095 {
             return
         }
         lastHandFrameTime = time
@@ -188,18 +197,18 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             pose = p
         }
 
-        if state.tracking {
+        if state.tracking || state.calibrating {
+            var sample: HandSample?
             if let observation = observation, let point = try? observation.recognizedPoint(currentJoint) {
-                let sample = HandSample(
+                sample = HandSample(
                     point: convert(point.location),
                     confidence: Double(point.confidence),
                     pose: pose,
                     frameHeight: height / width
                 )
-                onSample?(sample, time)
-            } else {
-                onSample?(nil, time)
             }
+            if state.tracking { onSample?(sample, time) }
+            if state.calibrating { onCalibrationSample?(sample, time) }
         }
 
         // 물건 확인은 손 추적보다 드물게 돌린다.

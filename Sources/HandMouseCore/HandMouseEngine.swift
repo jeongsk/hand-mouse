@@ -90,6 +90,8 @@ public final class HandMouseEngine {
     private var lastHandTime: Double?
     /// 손바닥·두 손가락·주먹 모양이 이어진 프레임 수.
     private var stillShapeFrames = 0
+    /// 엄지를 접으면 커서를 느리게 하는 정밀 모드 판단기.
+    private var precision: PrecisionTracker
 
     /// 손모양 가이드에 보여 줄 이번 프레임의 손 정보와 엔진 상태.
     public private(set) var readout = HandReadout()
@@ -101,7 +103,11 @@ public final class HandMouseEngine {
         scroll = ScrollTracker(config: settings.scrollConfig)
         flick = SwipeDetector(config: settings.backForwardConfig)
         zoom = PinchZoomTracker(config: settings.zoomConfig)
+        precision = PrecisionTracker(config: settings.precisionConfig)
     }
+
+    /// 지금 정밀 모드인지 (메뉴 막대 상태 표시용).
+    public var isPrecise: Bool { precision.isActive }
 
     /// 지금 스크롤 중인지 (메뉴 막대 상태 표시용).
     public var isScrolling: Bool { scroll.isScrolling }
@@ -153,6 +159,7 @@ public final class HandMouseEngine {
         if !newSettings.zoomEnabled {
             zoom.reset()
         }
+        precision.config = newSettings.precisionConfig
         return actions
     }
 
@@ -215,26 +222,18 @@ public final class HandMouseEngine {
 
     /// 이번 프레임의 손 모양을 가이드용으로 적어 둔다.
     private func fillReadout(_ sample: HandSample?, time: Double) {
-        readout.time = time
         readout.engaged = isEngaged
-        readout.minConfidence = settings.minConfidence
-        readout.pose = sample?.pose
-        readout.pointer = sample?.point
-        if let h = sample?.frameHeight, h > 0 { readout.frameHeight = h }
-        guard let pose = sample?.pose, let sample = sample, sample.confidence >= settings.minConfidence else {
-            readout.fingers = [:]
-            readout.thumbOut = nil
-            readout.shape = .none
-            return
-        }
-        let c = settings.minConfidence
-        readout.fingers = pose.fingerStates(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
-        readout.thumbOut = pose.isThumbOut(minConfidence: c, spreadRatio: 0.9)
-        readout.shape = pose.shape(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
+        readout.fill(from: sample, settings: settings, time: time)
     }
 
     private func processHandSample(_ sample: HandSample?, time: Double, screenWidth: Double) -> [MouseAction] {
         fillReadout(sample, time: time)
+        // 정밀 모드는 검지로 커서를 움직이는 프레임에서만 살아 있다. 그 밖의 경우(손을 놓침, 제스처, 멈춤)에는 평소 속도로 돌아간다.
+        var keepPrecision = false
+        defer {
+            if !keepPrecision { precision.reset() }
+            readout.precision = precision.isActive
+        }
         guard let sample = sample, sample.confidence >= settings.minConfidence else {
             handVisible = false
             readout.mode = !isEngaged ? .off : (sample == nil ? .searching : .lowConfidence)
@@ -401,8 +400,11 @@ public final class HandMouseEngine {
                 mapper.reset()
                 return actions
             }
-            readout.mode = .pointer
-            let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth)
+            keepPrecision = true
+            // 엄지를 접으면 느리게 (정밀 모드). 손 모양 판단에는 엄지를 쓰지 않으므로 검지 손 모양은 그대로다.
+            let factor = precision.process(spread: readout.thumbSpread, time: time)
+            readout.mode = precision.isActive ? .precisionPointer : .pointer
+            let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth).map { $0 * factor }
             let held = heldMove
             heldMove = .zero
             // 스와이프가 아니었으면 멈춰 둔 이동을 이번 이동과 합쳐 보낸다.
@@ -439,6 +441,8 @@ public final class HandMouseEngine {
         swipe.resetHistory()
         resetTwoFinger()
         zoom.reset()
+        precision.reset()
+        readout.precision = false
         heldMove = .zero
         stillShapeFrames = 0
     }

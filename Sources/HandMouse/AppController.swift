@@ -20,6 +20,10 @@ enum AppStatus: Equatable {
 final class AppController {
     /// 메인 스레드에서 불린다.
     var onStatusChange: ((AppStatus) -> Void)?
+    /// 보정 마법사에 손 추적 결과를 넘긴다. 메인 스레드에서 불린다.
+    var onCalibrationSample: ((HandSample?, Double) -> Void)?
+    /// 보정 중에 카메라가 꺼지거나 일시 정지되면 이유와 함께 불린다. 메인 스레드.
+    var onCalibrationInterrupted: ((String) -> Void)?
     /// 설정 창의 '물건 스위치' 칸이 본다. 메인 스레드 전용.
     let objectModel = ObjectSwitchModel()
 
@@ -43,6 +47,8 @@ final class AppController {
     private var registrationTimer: Timer?
     private var countdownRemaining = 0
     private var captureDeadline = Date.distantFuture
+    /// 보정 마법사가 손을 보는 중. 이동안 엔진을 멈춰 커서가 움직이지 않게 한다.
+    private(set) var isCalibrating = false
 
     // engineQueue 전용
     private var lastEngineStatus: AppStatus?
@@ -72,6 +78,49 @@ final class AppController {
     var activation: ActivationSource { store.settings.activation }
 
     var isPaused: Bool { paused }
+
+    // MARK: - 보정 마법사
+
+    /// engineQueue에서 본다. 보정 중이면 엔진을 멈춰 둔다.
+    private var isCalibratingOnEngine = false
+
+    /// 보정을 시작한다. 시작할 수 없으면 이유를 돌려준다.
+    func beginCalibration() -> String? {
+        if isCalibrating { return nil }
+        if paused { return "일시 정지 중이에요. 메뉴에서 '다시 시작'을 누른 뒤 보정해 주세요." }
+        if !pipelineRunning { return "카메라가 아직 켜지지 않았어요. 메뉴에서 권한을 확인해 주세요." }
+        if objectModel.isRegistering { return "물건 등록을 마친 뒤 보정해 주세요." }
+        isCalibrating = true
+        guide.hide()
+        engineQueue.async { [self] in
+            isCalibratingOnEngine = true
+            output.perform(engine.setPaused(true))
+            tracker.isTracking = false
+        }
+        tracker.isCalibrating = true
+        return nil
+    }
+
+    /// 보정을 끝내고 평소 손 조작으로 돌아간다.
+    func endCalibration() {
+        guard isCalibrating else { return }
+        isCalibrating = false
+        tracker.isCalibrating = false
+        let p = paused
+        engineQueue.async { [self] in
+            isCalibratingOnEngine = false
+            output.perform(engine.setPaused(p))
+            tracker.isTracking = engine.isEngaged
+            publishEngineStatus(force: true)
+        }
+    }
+
+    /// 보정 결과를 설정에 넣는다.
+    func applyCalibration(_ settings: HandMouseSettings) {
+        store.settings = settings
+    }
+
+    var currentSettings: HandMouseSettings { store.settings }
 
     // MARK: - 시작과 종료
 
@@ -105,10 +154,14 @@ final class AppController {
                 objectSwitch.reset()
                 output.perform(engine.setObjectHeld(false))
             }
-            output.perform(engine.setPaused(value))
+            output.perform(engine.setPaused(value || isCalibratingOnEngine))
             tracker.isTracking = engine.isEngaged
         }
         updateObjectWatching()
+        if value && isCalibrating {
+            endCalibration()
+            onCalibrationInterrupted?("일시 정지해서 보정을 멈췄어요.")
+        }
         if value {
             guide.hide()
             // 카메라도 끈다 (초록 불이 꺼진다).
@@ -172,6 +225,9 @@ final class AppController {
                 self.engineQueue.async { self.handleObjectCheck(vector, time: time) }
             }
         }
+        tracker.onCalibrationSample = { [weak self] sample, time in
+            DispatchQueue.main.async { self?.onCalibrationSample?(sample, time) }
+        }
         tracker.onSample = { [weak self] sample, time in
             guard let self = self else { return }
             let screenWidth = CursorOutput.screenWidthAtCursor()
@@ -210,6 +266,10 @@ final class AppController {
 
     private func stopPipeline() {
         pipelineRunning = false
+        if isCalibrating {
+            endCalibration()
+            onCalibrationInterrupted?("카메라가 꺼져서 보정을 멈췄어요.")
+        }
         if objectModel.isRegistering {
             failRegistration("카메라가 꺼져서 등록을 멈췄어요.")
         }

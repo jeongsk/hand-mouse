@@ -111,6 +111,10 @@ final class GuideView: NSView {
 
     var readout = HandReadout()
     var settings = HandMouseSettings.default
+    /// 보정 마법사처럼 엔진 상태 대신 보여 줄 맨 위 제목. nil이면 지금 상태를 보여 준다.
+    var titleOverride: String?
+    /// 맨 아래 제스처 안내를 숨긴다 (보정 마법사에서는 안내 문구를 따로 보여 준다).
+    var showsHints = true
 
     /// 뼈대 크기를 프레임마다 흔들리지 않게 부드럽게 바꾼다.
     private var smoothedHandSize: Double?
@@ -126,6 +130,7 @@ final class GuideView: NSView {
     private static let amber = NSColor(calibratedRed: 1.0, green: 0.75, blue: 0.3, alpha: 1)
     private static let red = NSColor(calibratedRed: 1.0, green: 0.4, blue: 0.4, alpha: 1)
     private static let green = NSColor(calibratedRed: 0.45, green: 1.0, blue: 0.6, alpha: 1)
+    private static let precisionColor = NSColor(calibratedRed: 1.0, green: 0.55, blue: 0.85, alpha: 1)
 
     private static func color(for state: FingerState?) -> NSColor {
         switch state {
@@ -141,6 +146,7 @@ final class GuideView: NSView {
         case .off, .searching: return NSColor(white: 0.8, alpha: 1)
         case .lowConfidence: return amber
         case .pointer: return cyan
+        case .precisionPointer: return precisionColor
         case .swipeWatching, .flickWatching, .scrolling, .zooming: return green
         case .coolingDown: return amber
         case .holdingStill: return NSColor(white: 0.92, alpha: 1)
@@ -169,8 +175,15 @@ final class GuideView: NSView {
 
         // 맨 위: 지금 상태와 손 모양
         let mode = readout.engaged ? readout.mode : .off
-        text(mode.displayName, at: NSPoint(x: 16, y: 12), size: 22, weight: .semibold, color: Self.modeColor(mode))
-        let shapeLine = readout.pose == nil ? "손 모양: -" : "손 모양: \(readout.shape.displayName)"
+        if let title = titleOverride {
+            text(title, at: NSPoint(x: 16, y: 12), size: 22, weight: .semibold, color: Self.cyan)
+        } else {
+            text(mode.displayName, at: NSPoint(x: 16, y: 12), size: 22, weight: .semibold, color: Self.modeColor(mode))
+        }
+        var shapeLine = readout.pose == nil ? "손 모양: -" : "손 모양: \(readout.shape.displayName)"
+        if titleOverride == nil, readout.engaged, readout.precision {
+            shapeLine += " · 정밀 (느리게)"
+        }
         text(shapeLine, at: NSPoint(x: 16, y: 42), size: 12, weight: .regular, color: NSColor(white: 0.85, alpha: 1))
 
         // 가운데: 손 뼈대
@@ -201,7 +214,7 @@ final class GuideView: NSView {
 
         // 맨 아래: 쓸 수 있는 제스처 안내
         var y: CGFloat = 262
-        for line in hintLines() {
+        for line in showsHints ? hintLines() : [] {
             text(line, at: NSPoint(x: 16, y: y), size: 11, weight: .regular, color: NSColor(white: 0.78, alpha: 1))
             y += 16
         }
@@ -223,7 +236,10 @@ final class GuideView: NSView {
         } else {
             lines.append("☝️ 검지: 커서")
         }
-        return Array(lines.prefix(4))
+        if settings.precisionEnabled {
+            lines.append("☝️ + 엄지 접기: 정밀 (느린 커서)")
+        }
+        return Array(lines.prefix(5))
     }
 
     private func drawGrid(in rect: NSRect) {

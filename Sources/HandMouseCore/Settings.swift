@@ -95,6 +95,24 @@ public struct HandMouseSettings: Equatable {
     /// 앞면 카메라 영상은 거울처럼 뒤집혀 있어 가로축을 뒤집는다.
     public var mirrorX: Bool = true
     public var invertY: Bool = false
+    /// 세로 이동 배율. 손을 위아래로 움직이는 폭이 좁으면 보정 마법사가 키운다.
+    public var verticalGain: Double = 1.0
+
+    // 정밀 모드
+    /// 검지로 가리키는 동안 엄지를 접으면 커서를 느리게 한다.
+    public var precisionEnabled: Bool = true
+    /// 정밀 모드일 때 커서 속도 배율.
+    public var precisionFactor: Double = 0.3
+    /// 엄지 벌어짐(엄지 끝~새끼 뿌리 거리 / 손바닥 폭)이 이보다 작으면 접은 것으로 본다.
+    public var precisionEnterSpread: Double = 0.6
+    /// 엄지 벌어짐이 이보다 크면 다시 편 것으로 본다. 사이 값에서는 지금 상태를 유지한다.
+    public var precisionExitSpread: Double = 0.75
+    /// 엄지가 가려 보이지 않으면 접은 것으로 본다 (보정 마법사가 정한다).
+    public var precisionThumbUnseenIsFolded: Bool = false
+
+    // 보정 마법사
+    /// 마지막으로 보정한 때 (1970년부터 초). 0이면 아직 보정하지 않았다.
+    public var calibratedAt: Double = 0
 
     /// 클러치를 놓을 때 직전 몇 프레임의 이동을 되돌릴지. 손을 내리며 커서가 튀는 것을 막는다. 0이면 끈다.
     public var releaseRollbackFrames: Int = 2
@@ -246,7 +264,53 @@ public struct HandMouseSettings: Equatable {
         return c
     }
 
+    public var precisionConfig: PrecisionTracker.Config {
+        var c = PrecisionTracker.Config()
+        c.enabled = precisionEnabled
+        c.factor = precisionFactor
+        c.enterSpread = precisionEnterSpread
+        c.exitSpread = max(precisionExitSpread, precisionEnterSpread)
+        c.unseenThumbIsFolded = precisionThumbUnseenIsFolded
+        return c
+    }
+
     public static let `default` = HandMouseSettings()
+
+    /// 보정 마법사가 바꾸는 값들만 기본값으로 되돌린 설정. 나머지 설정은 그대로 둔다.
+    public func resettingCalibration() -> HandMouseSettings {
+        var s = self
+        let d = HandMouseSettings.default
+        for key in Self.calibratedKeys {
+            key.copy(from: d, to: &s)
+        }
+        return s
+    }
+
+    /// 보정 마법사가 정하는 값.
+    public enum CalibratedKey: CaseIterable {
+        case speed, accelLowSpeed, accelHighSpeed, deadzone, verticalGain
+        case openPalmExtensionRatio, scrollFoldRatio
+        case precisionEnterSpread, precisionExitSpread, precisionThumbUnseenIsFolded
+        case calibratedAt
+
+        func copy(from source: HandMouseSettings, to target: inout HandMouseSettings) {
+            switch self {
+            case .speed: target.speed = source.speed
+            case .accelLowSpeed: target.accelLowSpeed = source.accelLowSpeed
+            case .accelHighSpeed: target.accelHighSpeed = source.accelHighSpeed
+            case .deadzone: target.deadzone = source.deadzone
+            case .verticalGain: target.verticalGain = source.verticalGain
+            case .openPalmExtensionRatio: target.openPalmExtensionRatio = source.openPalmExtensionRatio
+            case .scrollFoldRatio: target.scrollFoldRatio = source.scrollFoldRatio
+            case .precisionEnterSpread: target.precisionEnterSpread = source.precisionEnterSpread
+            case .precisionExitSpread: target.precisionExitSpread = source.precisionExitSpread
+            case .precisionThumbUnseenIsFolded: target.precisionThumbUnseenIsFolded = source.precisionThumbUnseenIsFolded
+            case .calibratedAt: target.calibratedAt = source.calibratedAt
+            }
+        }
+    }
+
+    public static var calibratedKeys: [CalibratedKey] { CalibratedKey.allCases }
 
     /// 설정 화면에서 같은 키를 두 역할에 고르면 알려 준다.
     public var keyConflicts: [String] {
@@ -264,6 +328,9 @@ extension HandMouseSettings: Codable {
         case referenceJoint, minConfidence, maxFrameGap
         case minCutoff, beta, derivativeCutoff
         case speed, lowGain, highGain, accelLowSpeed, accelHighSpeed, deadzone, mirrorX, invertY
+        case verticalGain
+        case precisionEnabled, precisionFactor, precisionEnterSpread, precisionExitSpread, precisionThumbUnseenIsFolded
+        case calibratedAt
         case releaseRollbackFrames
         case swipeEnabled, swipeNaturalDirection, swipeWindow, swipeMinDistance, swipeStartSpeed
         case swipeDirectionRatio, swipeCooldown, openPalmExtensionRatio
@@ -302,6 +369,13 @@ extension HandMouseSettings: Codable {
         read(.deadzone, into: &s.deadzone)
         read(.mirrorX, into: &s.mirrorX)
         read(.invertY, into: &s.invertY)
+        read(.verticalGain, into: &s.verticalGain)
+        read(.precisionEnabled, into: &s.precisionEnabled)
+        read(.precisionFactor, into: &s.precisionFactor)
+        read(.precisionEnterSpread, into: &s.precisionEnterSpread)
+        read(.precisionExitSpread, into: &s.precisionExitSpread)
+        read(.precisionThumbUnseenIsFolded, into: &s.precisionThumbUnseenIsFolded)
+        read(.calibratedAt, into: &s.calibratedAt)
         read(.releaseRollbackFrames, into: &s.releaseRollbackFrames)
         read(.swipeEnabled, into: &s.swipeEnabled)
         read(.swipeNaturalDirection, into: &s.swipeNaturalDirection)
@@ -364,6 +438,13 @@ extension HandMouseSettings: Codable {
         try c.encode(deadzone, forKey: .deadzone)
         try c.encode(mirrorX, forKey: .mirrorX)
         try c.encode(invertY, forKey: .invertY)
+        try c.encode(verticalGain, forKey: .verticalGain)
+        try c.encode(precisionEnabled, forKey: .precisionEnabled)
+        try c.encode(precisionFactor, forKey: .precisionFactor)
+        try c.encode(precisionEnterSpread, forKey: .precisionEnterSpread)
+        try c.encode(precisionExitSpread, forKey: .precisionExitSpread)
+        try c.encode(precisionThumbUnseenIsFolded, forKey: .precisionThumbUnseenIsFolded)
+        try c.encode(calibratedAt, forKey: .calibratedAt)
         try c.encode(releaseRollbackFrames, forKey: .releaseRollbackFrames)
         try c.encode(swipeEnabled, forKey: .swipeEnabled)
         try c.encode(swipeNaturalDirection, forKey: .swipeNaturalDirection)

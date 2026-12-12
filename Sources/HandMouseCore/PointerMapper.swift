@@ -77,6 +77,7 @@ public struct PointerMapper {
 
         var out = delta * (g * screenWidth)
         if settings.mirrorX { out.x = -out.x }
+        out.y *= min(max(settings.verticalGain, 0.3), 3)
         if settings.invertY { out.y = -out.y }
         return out
     }
