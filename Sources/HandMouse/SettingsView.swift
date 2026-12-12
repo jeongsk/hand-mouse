@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var objectModel: ObjectSwitchModel
+    @ObservedObject var updater: UpdateController
 
     var body: some View {
         Form {
@@ -125,6 +126,8 @@ struct SettingsView: View {
                 LabeledSlider(title: "최소 인식 신뢰도", value: $store.settings.minConfidence, range: 0.05...0.9, format: "%.2f")
             }
 
+            updateSection
+
             Section {
                 Button("기본값으로 되돌리기") {
                     store.settings = .default
@@ -133,6 +136,44 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 860)
+    }
+
+    // MARK: - 업데이트
+
+    @ViewBuilder
+    private var updateSection: some View {
+        Section("업데이트") {
+            HStack {
+                TextField("저장소 폴더", text: $updater.repoPath)
+                Button("선택…") { updater.chooseRepoFolder() }
+            }
+            if !updater.scriptExists {
+                Text("이 폴더에 scripts/auto-update.sh 가 없어요. git으로 받은 hand-mouse 폴더를 골라 주세요.")
+                    .foregroundColor(.red)
+            }
+            Toggle(
+                "1시간마다 새 버전을 확인해 알아서 업데이트",
+                isOn: Binding(
+                    get: { updater.autoUpdateEnabled },
+                    set: { updater.setAutoUpdate($0) }
+                )
+            )
+            .disabled(updater.isWorking || (!updater.scriptExists && !updater.autoUpdateEnabled))
+            HStack {
+                Button("지금 업데이트 확인") { updater.checkAndUpdate() }
+                    .disabled(updater.isWorking)
+                if updater.isWorking {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            if let message = updater.lastMessage {
+                Text(message)
+                    .font(.caption)
+            }
+            Text("자동 업데이트를 켜면 1시간마다, 그리고 로그인할 때 이 폴더의 원격(origin/main)에 새 커밋이 있는지 봐요. 있으면 받아서 빌드하고 앱을 바꾼 뒤 다시 켜요. 손 조작 중이거나 3분 안에 손 조작을 했으면 끝날 때까지 기다려요. 고친 파일이 있거나 main 브랜치가 아니면 건너뛰어요. 기록은 ~/Library/Logs/HandMouse/update.log 에 남아요. 폴더를 바꿨다면 자동 업데이트를 껐다가 다시 켜 주세요.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
     }
 
     // MARK: - 물건 스위치

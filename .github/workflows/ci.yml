@@ -44,6 +44,81 @@ jobs:
           ./scripts/update.sh --no-pull --no-open
           test -d /Applications/HandMouse.app || test -d "$HOME/Applications/HandMouse.app"
 
+  auto-update:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 시험용 원격 저장소와 받은 폴더 만들기
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/src"
+          REMOTE="$RUNNER_TEMP/remote.git"
+          LOCAL="$RUNNER_TEMP/local"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "LOCAL=$LOCAL" >> "$GITHUB_ENV"
+          mkdir -p "$SRC"
+          rsync -a --exclude .git --exclude .build --exclude build ./ "$SRC/"
+          git -C "$SRC" init -q -b main
+          git -C "$SRC" add -A
+          git -C "$SRC" -c user.name=ci -c user.email=ci@example.com commit -q -m "첫 커밋"
+          git clone -q --bare "$SRC" "$REMOTE"
+          git -C "$SRC" remote add origin "$REMOTE"
+          git clone -q "$REMOTE" "$LOCAL"
+      - name: 처음 설치
+        run: |
+          cd "$LOCAL"
+          ./scripts/update.sh --no-pull --no-open
+          APP=/Applications/HandMouse.app
+          [ -d "$APP" ] || APP="$HOME/Applications/HandMouse.app"
+          test "$(plutil -extract HandMouseRepoPath raw "$APP/Contents/Info.plist")" = "$LOCAL"
+      - name: 새 커밋이 없으면 최신
+        run: |
+          cd "$LOCAL"
+          out="$(./scripts/auto-update.sh check)"
+          echo "$out"
+          echo "$out" | grep -q '^uptodate'
+      - name: 새 커밋이 생기면 업데이트
+        run: |
+          set -euo pipefail
+          echo "// 자동 업데이트 시험" >> "$SRC/Sources/HandMouse/main.swift"
+          git -C "$SRC" -c user.name=ci -c user.email=ci@example.com commit -q -am "두 번째 커밋"
+          git -C "$SRC" push -q origin main
+          cd "$LOCAL"
+          out="$(./scripts/auto-update.sh check)"
+          echo "$out"
+          echo "$out" | grep -q '^available'
+          ./scripts/auto-update.sh now
+          cat "$HOME/Library/Caches/HandMouse/last-update.txt"
+          grep -q '^updated' "$HOME/Library/Caches/HandMouse/last-update.txt"
+          APP=/Applications/HandMouse.app
+          [ -d "$APP" ] || APP="$HOME/Applications/HandMouse.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :HandMouseGitCommit' "$APP/Contents/Info.plist")" = "$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$(git -C "$SRC" rev-parse HEAD)"
+          ./scripts/auto-update.sh check | grep -q '^uptodate'
+      - name: 고친 파일이 있으면 건너뛰기
+        run: |
+          cd "$LOCAL"
+          echo "고침" >> README.md
+          out="$(./scripts/auto-update.sh check)"
+          echo "$out"
+          echo "$out" | grep -q '^skipped'
+          git checkout -- README.md
+      - name: 자동 업데이트 켜고 끄기
+        run: |
+          set -uo pipefail
+          cd "$LOCAL"
+          PLIST="$HOME/Library/LaunchAgents/com.jeongsk.handmouse.autoupdate.plist"
+          ./scripts/auto-update.sh on || echo "launchd 등록은 CI 러너에서 실패할 수 있음"
+          test -f "$PLIST"
+          plutil -lint "$PLIST"
+          ./scripts/auto-update.sh status
+          ./scripts/auto-update.sh off
+          test ! -f "$PLIST"
+      - name: 기록 보기
+        if: always()
+        run: cat "$HOME/Library/Logs/HandMouse/update.log" || true
+
   signing:
     runs-on: macos-latest
     timeout-minutes: 20

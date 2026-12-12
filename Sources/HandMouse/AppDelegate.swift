@@ -6,10 +6,15 @@ import HandMouseCore
 /// 메뉴 막대 아이콘과 메뉴, 설정 창.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
+    private let updater = UpdateController()
     private var controller: AppController!
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var status: AppStatus = .starting
+    /// 자동 업데이트 스크립트에 마지막으로 알린 손 조작 상태.
+    private var lastReportedActive: Bool?
+    private var updatePopover: NSPopover?
+    private var updatePopoverCloseWork: DispatchWorkItem?
 
     private let statusLine = NSMenuItem(title: "시작하는 중…", action: nil, keyEquivalent: "")
     private let pauseItem = NSMenuItem(title: "일시 정지", action: #selector(togglePause), keyEquivalent: "")
@@ -18,10 +23,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recheckItem = NSMenuItem(title: "권한 다시 확인", action: #selector(recheck), keyEquivalent: "")
     private let relaunchItem = NSMenuItem(title: "앱 다시 실행", action: #selector(relaunch), keyEquivalent: "")
     private let permissionSeparator = NSMenuItem.separator()
+    private let updateItem = NSMenuItem(title: "업데이트 확인", action: #selector(checkForUpdates), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.menu = buildMenu()
+
+        updater.onWorkingChange = { [weak self] working in
+            self?.updateItem.title = working ? "업데이트 확인 중…" : "업데이트 확인"
+            self?.updateItem.isEnabled = !working
+        }
+        updater.onResult = { [weak self] result in
+            self?.showUpdateResult(result)
+        }
 
         controller = AppController(settingsStore: store)
         controller.onStatusChange = { [weak self] status in
@@ -34,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // 누른 채로 남은 버튼이 없게 정리한다.
         controller?.shutdown()
+        ActivityMarker.write(active: false)
     }
 
     // MARK: - 메뉴
@@ -66,6 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(relaunchItem)
 
         menu.addItem(.separator())
+        updateItem.target = self
+        menu.addItem(updateItem)
         let settings = NSMenuItem(title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -128,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.appearsDisabled = newStatus == .paused
         }
         statusLine.title = text
+        reportActivity(newStatus)
         pauseItem.title = controller.isPaused ? "다시 시작" : "일시 정지"
         if case .needsPermission(let missing) = newStatus {
             updatePermissionItems(missing: missing)
@@ -154,6 +172,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return "대기 중: " + keyText + " (물건은 아직 등록 전)"
         }
+    }
+
+    /// 손 조작을 켜고 끌 때 자동 업데이트 스크립트가 볼 파일을 고친다.
+    private func reportActivity(_ status: AppStatus) {
+        let active: Bool
+        if case .active = status {
+            active = true
+        } else {
+            active = false
+        }
+        guard active != lastReportedActive else { return }
+        // 처음 켜질 때는 '방금 썼다'로 보이지 않게 idle 을 쓰지 않는다.
+        if lastReportedActive != nil || active {
+            ActivityMarker.write(active: active)
+        }
+        lastReportedActive = active
+    }
+
+    // MARK: - 업데이트
+
+    @objc private func checkForUpdates() {
+        updater.checkAndUpdate()
+    }
+
+    /// 메뉴 막대 아이콘 아래에 결과를 잠깐 보인다.
+    private func showUpdateResult(_ result: UpdateResult) {
+        guard let button = statusItem.button else { return }
+        updatePopoverCloseWork?.cancel()
+        updatePopover?.close()
+
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: UpdateResultView(result: result))
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        updatePopover = popover
+
+        // 업데이트 중 안내는 앱이 꺼질 때까지 두고, 나머지는 잠시 뒤 닫는다.
+        guard result.kind != .updating else { return }
+        let work = DispatchWorkItem { [weak popover] in popover?.close() }
+        updatePopoverCloseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + (result.kind == .failed ? 20 : 6), execute: work)
     }
 
     // MARK: - 동작
@@ -183,8 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openSettings() {
+        updater.refreshAutoUpdateState()
         if settingsWindow == nil {
-            let host = NSHostingController(rootView: SettingsView(store: store, objectModel: controller.objectModel))
+            let host = NSHostingController(rootView: SettingsView(store: store, objectModel: controller.objectModel, updater: updater))
             let window = NSWindow(contentViewController: host)
             window.title = "HandMouse 설정"
             window.styleMask = [.titled, .closable]
