@@ -61,10 +61,21 @@ final class HandShapeTests: XCTestCase {
         XCTAssertFalse(isTwo(p))
     }
 
-    func testMissingJointIsNotScrollPose() {
+    func testMissingRaisedFingerIsNotScrollPose() {
+        var p = TestHands.twoFingers(center: c)
+        p.joints[.middleTip] = nil
+        XCTAssertFalse(isTwo(p))
+    }
+
+    func testHiddenFoldedFingersStillCountAsFolded() {
+        // 접은 약지·새끼는 다른 손가락에 가려 잘 안 보인다. 안 보여도 접은 것으로 본다.
         var p = TestHands.twoFingers(center: c)
         p.joints[.littleTip] = nil
-        XCTAssertFalse(isTwo(p))
+        XCTAssertTrue(isTwo(p))
+        for j in [HandPoseJoint.ringPIP, .ringTip, .littlePIP] {
+            p[j] = PoseJoint(p[j]?.point ?? c, confidence: 0.1)
+        }
+        XCTAssertTrue(isTwo(p))
     }
 }
 

@@ -10,6 +10,17 @@ struct SettingsView: View {
         Form {
             objectSection
 
+            Section("손모양 가이드") {
+                Toggle("손 조작 중에 손모양 가이드 보이기", isOn: $store.settings.guideEnabled)
+                Picker("위치", selection: $store.settings.guidePosition) {
+                    ForEach(GuidePosition.allCases) { Text($0.displayName).tag($0) }
+                }
+                LabeledSlider(title: "크기", value: $store.settings.guideScale, range: 0.6...1.6, format: "%.1f배")
+                Text("카메라가 본 손 뼈대와 지금 알아본 손 모양을 반투명하게 보여 줘요. 펴졌다고 본 손가락은 하늘색, 접었다고 본 손가락은 흐린 파랑, 애매하면 주황, 안 보이면 빨강이에요. 제스처가 안 될 때 어느 손가락이 문제인지 볼 수 있어요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("클러치와 클릭") {
                 Picker("클러치 방식", selection: $store.settings.clutchMode) {
                     ForEach(ClutchMode.allCases) { Text($0.displayName).tag($0) }

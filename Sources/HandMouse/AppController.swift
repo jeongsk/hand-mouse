@@ -30,6 +30,8 @@ final class AppController {
     private let output = CursorOutput()
     private let engineQueue = DispatchQueue(label: "handmouse.engine", qos: .userInteractive)
     private let profileStore = ObjectProfileStore()
+    /// 손모양 가이드 창. 메인 스레드 전용.
+    private let guide = GuideOverlay()
 
     // 메인 스레드 전용
     private var pipelineRunning = false
@@ -47,6 +49,8 @@ final class AppController {
     private var objectSwitch = ObjectSwitch()
     /// 물건 등록 중에는 판정을 멈춘다.
     private var objectDetectionSuspended = false
+    /// 손모양 가이드를 마지막으로 보이라고 했는지.
+    private var guideRequested = false
 
     init(settingsStore: SettingsStore) {
         store = settingsStore
@@ -106,6 +110,7 @@ final class AppController {
         }
         updateObjectWatching()
         if value {
+            guide.hide()
             // 카메라도 끈다 (초록 불이 꺼진다).
             tracker.stop()
         } else if pipelineRunning {
@@ -210,6 +215,7 @@ final class AppController {
         }
         keys.stop()
         tracker.stop()
+        guide.hide()
         updateObjectWatching()
         engineQueue.async { [self] in
             objectSwitch.reset()
@@ -425,6 +431,7 @@ final class AppController {
 
     /// engineQueue에서 부른다. 바뀐 경우에만 메인으로 넘긴다.
     private func publishEngineStatus(force: Bool = false) {
+        updateGuide()
         let status: AppStatus = engine.isEngaged ? .active(handVisible: engine.handVisible) : .ready
         guard force || status != lastEngineStatus else { return }
         lastEngineStatus = status
@@ -433,6 +440,20 @@ final class AppController {
             // 권한 문제나 일시 정지가 엔진 상태보다 먼저 보인다.
             guard self.pipelineRunning, !self.paused, self.failure == nil else { return }
             self.publish(status)
+        }
+    }
+
+    /// engineQueue에서 부른다. 손 조작이 켜져 있고 가이드를 켠 설정이면 이번 프레임 정보로 가이드를 다시 그린다.
+    private func updateGuide() {
+        let settings = engine.settings
+        let show = engine.isEngaged && settings.guideEnabled
+        guard show || guideRequested else { return }
+        guideRequested = show
+        let readout = engine.readout
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let visible = show && self.pipelineRunning && !self.paused
+            self.guide.update(readout, settings: settings, visible: visible)
         }
     }
 

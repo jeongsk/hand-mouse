@@ -376,10 +376,20 @@ extension HandPose {
     /// - 영상 밖으로 나가면 안쪽으로 밀어 넣고, 그래도 크면 영상에 맞게 자른다.
     ///
     /// frameHeight는 영상 세로 길이를 가로 폭 단위로 잰 값이다 (16:9 영상이면 0.5625).
+    /// 자를 영역을 정할 때 보는 관절. 이미 등록한 물건과 같은 영역을 자르도록, 가이드용으로 늘린 관절은 넣지 않는다.
+    static let cropJoints: [HandPoseJoint] = [
+        .wrist,
+        .thumbIP, .thumbTip,
+        .indexMCP, .indexPIP, .indexTip,
+        .middleMCP, .middlePIP, .middleTip,
+        .ringMCP, .ringPIP, .ringTip,
+        .littleMCP, .littlePIP, .littleTip,
+    ]
+
     public func objectCropBox(minConfidence: Double, scale: Double = 1.8, minSize: Double = 0.15, frameHeight: Double) -> CropBox? {
         var xs: [Double] = []
         var ys: [Double] = []
-        for joint in HandPoseJoint.allCases {
+        for joint in Self.cropJoints {
             if let p = point(joint, minConfidence: minConfidence) {
                 xs.append(p.x)
                 ys.append(p.y)

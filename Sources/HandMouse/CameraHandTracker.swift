@@ -193,7 +193,8 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
                 let sample = HandSample(
                     point: convert(point.location),
                     confidence: Double(point.confidence),
-                    pose: pose
+                    pose: pose,
+                    frameHeight: height / width
                 )
                 onSample?(sample, time)
             } else {
@@ -222,11 +223,11 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
     private static let poseJoints: [(HandPoseJoint, VNHumanHandPoseObservation.JointName)] = [
         (.wrist, .wrist),
-        (.thumbIP, .thumbIP), (.thumbTip, .thumbTip),
-        (.indexMCP, .indexMCP), (.indexPIP, .indexPIP), (.indexTip, .indexTip),
-        (.middleMCP, .middleMCP), (.middlePIP, .middlePIP), (.middleTip, .middleTip),
-        (.ringMCP, .ringMCP), (.ringPIP, .ringPIP), (.ringTip, .ringTip),
-        (.littleMCP, .littleMCP), (.littlePIP, .littlePIP), (.littleTip, .littleTip),
+        (.thumbCMC, .thumbCMC), (.thumbMP, .thumbMP), (.thumbIP, .thumbIP), (.thumbTip, .thumbTip),
+        (.indexMCP, .indexMCP), (.indexPIP, .indexPIP), (.indexDIP, .indexDIP), (.indexTip, .indexTip),
+        (.middleMCP, .middleMCP), (.middlePIP, .middlePIP), (.middleDIP, .middleDIP), (.middleTip, .middleTip),
+        (.ringMCP, .ringMCP), (.ringPIP, .ringPIP), (.ringDIP, .ringDIP), (.ringTip, .ringTip),
+        (.littleMCP, .littleMCP), (.littlePIP, .littlePIP), (.littleDIP, .littleDIP), (.littleTip, .littleTip),
     ]
 }
 #endif

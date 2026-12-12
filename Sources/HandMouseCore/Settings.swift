@@ -16,6 +16,28 @@ public enum ClutchMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// 손모양 가이드를 띄울 곳.
+public enum GuidePosition: String, Codable, CaseIterable, Identifiable {
+    case bottomRight
+    case bottomLeft
+    case topRight
+    case topLeft
+    /// 커서 옆을 따라다닌다.
+    case nearCursor
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .bottomRight: return "화면 오른쪽 아래"
+        case .bottomLeft: return "화면 왼쪽 아래"
+        case .topRight: return "화면 오른쪽 위"
+        case .topLeft: return "화면 왼쪽 위"
+        case .nearCursor: return "커서 옆 따라다니기"
+        }
+    }
+}
+
 /// 커서 기준점으로 쓸 손 관절.
 public enum HandJoint: String, Codable, CaseIterable, Identifiable {
     case indexTip
@@ -83,11 +105,11 @@ public struct HandMouseSettings: Equatable {
     /// 트랙패드처럼: 손을 왼쪽으로 넘기면 오른쪽 데스크탑으로 간다. 끄면 손이 가는 쪽 데스크탑으로 간다.
     public var swipeNaturalDirection: Bool = true
     /// 이 시간(초) 안에 가로로 swipeMinDistance 이상 움직이면 스와이프로 본다.
-    public var swipeWindow: Double = 0.3
+    public var swipeWindow: Double = 0.35
     /// 스와이프로 볼 가로 이동 거리 (카메라 화면 폭 단위).
-    public var swipeMinDistance: Double = 0.15
+    public var swipeMinDistance: Double = 0.12
     /// 이 속도(카메라 화면 폭/초) 이상으로 편 손바닥이 옆으로 움직이면 커서를 멈추고 스와이프인지 지켜본다.
-    public var swipeStartSpeed: Double = 0.5
+    public var swipeStartSpeed: Double = 0.4
     /// 가로 이동이 세로 이동의 몇 배 이상이어야 하는지.
     public var swipeDirectionRatio: Double = 2.0
     /// 한 번 넘긴 뒤 다시 넘기지 않는 시간(초). 손을 되돌리는 동작이 반대로 넘기지 않게 한다.
@@ -99,7 +121,7 @@ public struct HandMouseSettings: Equatable {
     /// 클러치가 켜진 동안 편 손바닥을 위로 휙 올리면 Mission Control, 아래로 내리면 지금 앱의 창 모아 보기.
     public var verticalSwipeEnabled: Bool = true
     /// 위아래 스와이프로 볼 세로 이동 거리 (카메라 화면 폭 단위). 판단 시간·속도·엄격함·쉬는 시간은 가로 스와이프와 같이 쓴다.
-    public var verticalSwipeMinDistance: Double = 0.12
+    public var verticalSwipeMinDistance: Double = 0.10
 
     // 두 손가락 스크롤
     /// 클러치가 켜진 동안 검지와 중지만 편 손을 움직이면 스크롤한다. 그동안 커서는 멈춘다.
@@ -123,7 +145,7 @@ public struct HandMouseSettings: Equatable {
     /// 이 시간(초) 안에 옆으로 backForwardMinDistance 이상 움직이면 넘긴 것으로 본다.
     public var backForwardWindow: Double = 0.25
     /// 넘긴 것으로 볼 가로 이동 거리 (카메라 화면 폭 단위).
-    public var backForwardMinDistance: Double = 0.15
+    public var backForwardMinDistance: Double = 0.12
     /// 이 속도(카메라 화면 폭/초) 이상으로 옆으로 움직이면 스크롤을 잠시 멈추고 넘기는지 지켜본다.
     /// 이보다 느린 가로 이동은 그냥 가로 스크롤이다.
     public var backForwardStartSpeed: Double = 0.6
@@ -155,6 +177,14 @@ public struct HandMouseSettings: Equatable {
     public var objectSensitivity: Double = 0
     /// 손을 감싸는 사각형을 몇 배로 넓혀 잘라 볼지. 펜이 손 밖으로 길게 나오면 키운다.
     public var objectCropScale: Double = 1.8
+
+    // 손모양 가이드
+    /// 손 조작이 켜진 동안 화면 구석에 손 뼈대와 지금 알아본 손 모양을 띄운다.
+    public var guideEnabled: Bool = true
+    /// 가이드를 띄울 곳.
+    public var guidePosition: GuidePosition = .bottomRight
+    /// 가이드 크기 배율.
+    public var guideScale: Double = 1.0
 
     public init() {}
 
@@ -239,6 +269,7 @@ extension HandMouseSettings: Codable {
         case backForwardStartSpeed, backForwardDirectionRatio, backForwardCooldown
         case zoomEnabled, zoomStepSize, zoomMinInterval, zoomEnterFrames
         case objectCheckInterval, objectOnCount, objectOffDelay, objectSensitivity, objectCropScale
+        case guideEnabled, guidePosition, guideScale
     }
 
     public init(from decoder: Decoder) throws {
@@ -299,6 +330,9 @@ extension HandMouseSettings: Codable {
         read(.objectOffDelay, into: &s.objectOffDelay)
         read(.objectSensitivity, into: &s.objectSensitivity)
         read(.objectCropScale, into: &s.objectCropScale)
+        read(.guideEnabled, into: &s.guideEnabled)
+        read(.guidePosition, into: &s.guidePosition)
+        read(.guideScale, into: &s.guideScale)
         self = s
     }
 
@@ -356,5 +390,8 @@ extension HandMouseSettings: Codable {
         try c.encode(objectOffDelay, forKey: .objectOffDelay)
         try c.encode(objectSensitivity, forKey: .objectSensitivity)
         try c.encode(objectCropScale, forKey: .objectCropScale)
+        try c.encode(guideEnabled, forKey: .guideEnabled)
+        try c.encode(guidePosition, forKey: .guidePosition)
+        try c.encode(guideScale, forKey: .guideScale)
     }
 }

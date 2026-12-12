@@ -131,12 +131,23 @@ final class SwipeDetectorTests: XCTestCase {
     func testClosingHandBreaksTheSwipe() {
         var d = SwipeDetector()
         var phases: [SwipePhase] = []
-        for i in 0..<12 {
-            // 네 프레임마다 손을 쥔다 (nil) → 기록이 끊겨 거리가 쌓이지 않는다
-            let palm: Vec2? = i % 4 == 3 ? nil : Vec2(0.3 + 0.02 * Double(i), 0.4)
+        for i in 0..<13 {
+            // 4~8번 프레임 동안 손을 쥔다 (nil 다섯 장) → 기록이 끊겨 거리가 쌓이지 않는다
+            let palm: Vec2? = (4...8).contains(i) ? nil : Vec2(0.3 + 0.02 * Double(i), 0.4)
             phases.append(d.process(palm: palm, time: Double(i) / fps))
         }
         XCTAssertFalse(phases.contains { if case .fired = $0 { return true } else { return false } })
+    }
+
+    func testOneBlurryFrameDoesNotBreakTheSwipe() {
+        // 빠르게 넘기면 영상이 흐려져 가끔 한 프레임씩 손을 놓친다. 그래도 스와이프로 봐야 한다.
+        var d = SwipeDetector()
+        var phases: [SwipePhase] = []
+        for i in 0..<12 {
+            let palm: Vec2? = i % 4 == 3 ? nil : Vec2(0.3 + 0.02 * Double(i), 0.4)
+            phases.append(d.process(palm: palm, time: Double(i) / fps))
+        }
+        XCTAssertTrue(phases.contains(.fired(.right)), "\(phases)")
     }
 
     func testLongFrameGapStartsOver() {

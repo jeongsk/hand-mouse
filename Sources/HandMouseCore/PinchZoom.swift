@@ -24,7 +24,7 @@ extension HandPose {
     /// 중지·약지·새끼를 모두 폈는지. 확대·축소 손 모양을 유지하는 조건이다.
     public func hasThreeFingersUp(minConfidence: Double, extensionRatio: Double) -> Bool {
         for finger in [Finger.middle, .ring, .little] {
-            guard let r = self.extensionRatio(finger, minConfidence: minConfidence), r >= extensionRatio else { return false }
+            guard fingerState(finger, minConfidence: minConfidence, extensionRatio: extensionRatio) == .extended else { return false }
         }
         return true
     }
@@ -34,9 +34,9 @@ extension HandPose {
     /// 검지를 굽혀야 하므로 다섯 손가락을 편 손바닥(스와이프)과 겹치지 않는다.
     /// 중지·약지·새끼를 펴야 하므로 검지만 편 손(커서), 검지·중지만 편 손(스크롤), 주먹과도 겹치지 않는다.
     public func isZoomStartPose(minConfidence: Double, extensionRatio: Double) -> Bool {
-        guard hasThreeFingersUp(minConfidence: minConfidence, extensionRatio: extensionRatio),
-              let index = self.extensionRatio(.index, minConfidence: minConfidence),
-              index < extensionRatio,
+        guard hasThreeFingersUp(minConfidence: minConfidence, extensionRatio: extensionRatio) else { return false }
+        let index = fingerState(.index, minConfidence: minConfidence, extensionRatio: extensionRatio)
+        guard index == .folded || index == .unclear,
               pinchRatio(minConfidence: minConfidence) != nil else { return false }
         return true
     }

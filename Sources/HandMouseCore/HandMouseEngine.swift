@@ -32,11 +32,14 @@ public struct HandSample: Equatable {
     public var confidence: Double
     /// 손바닥 스와이프·스크롤 판단용 관절들. 없으면 둘 다 보지 않는다.
     public var pose: HandPose?
+    /// 영상 세로 길이를 가로 폭 단위로 잰 값 (16:9이면 0.5625). 손모양 가이드가 그림 비율을 맞출 때 쓴다.
+    public var frameHeight: Double
 
-    public init(point: Vec2, confidence: Double, pose: HandPose? = nil) {
+    public init(point: Vec2, confidence: Double, pose: HandPose? = nil, frameHeight: Double = 0.5625) {
         self.point = point
         self.confidence = confidence
         self.pose = pose
+        self.frameHeight = frameHeight
     }
 }
 
@@ -83,6 +86,11 @@ public final class HandMouseEngine {
     private var heldScroll = Vec2.zero
     /// 엄지·검지 확대·축소 판단기.
     private var zoom: PinchZoomTracker
+    /// 마지막으로 손을 또렷하게 본 시간. 빠르게 움직여 흐려진 프레임 한두 장 때문에 제스처를 버리지 않으려고 쓴다.
+    private var lastHandTime: Double?
+
+    /// 손모양 가이드에 보여 줄 이번 프레임의 손 정보와 엔진 상태.
+    public private(set) var readout = HandReadout()
 
     public init(settings: HandMouseSettings = .default) {
         self.settings = settings
@@ -193,19 +201,63 @@ public final class HandMouseEngine {
 
     /// 손 추적 결과가 나올 때마다 부른다. 손을 못 찾았으면 sample에 nil.
     public func handleHandSample(_ sample: HandSample?, time: Double, screenWidth: Double) -> [MouseAction] {
+        let actions = processHandSample(sample, time: time, screenWidth: screenWidth)
+        for action in actions {
+            if let event = GestureEvent(action: action) {
+                readout.lastEvent = event
+                readout.lastEventTime = time
+            }
+        }
+        return actions
+    }
+
+    /// 이번 프레임의 손 모양을 가이드용으로 적어 둔다.
+    private func fillReadout(_ sample: HandSample?, time: Double) {
+        readout.time = time
+        readout.engaged = isEngaged
+        readout.minConfidence = settings.minConfidence
+        readout.pose = sample?.pose
+        readout.pointer = sample?.point
+        if let h = sample?.frameHeight, h > 0 { readout.frameHeight = h }
+        guard let pose = sample?.pose, let sample = sample, sample.confidence >= settings.minConfidence else {
+            readout.fingers = [:]
+            readout.thumbOut = nil
+            readout.shape = .none
+            return
+        }
+        let c = settings.minConfidence
+        readout.fingers = pose.fingerStates(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
+        readout.thumbOut = pose.isThumbOut(minConfidence: c, spreadRatio: 0.9)
+        readout.shape = pose.shape(minConfidence: c, extensionRatio: settings.openPalmExtensionRatio, foldRatio: settings.scrollFoldRatio)
+    }
+
+    private func processHandSample(_ sample: HandSample?, time: Double, screenWidth: Double) -> [MouseAction] {
+        fillReadout(sample, time: time)
         guard let sample = sample, sample.confidence >= settings.minConfidence else {
             handVisible = false
+            readout.mode = !isEngaged ? .off : (sample == nil ? .searching : .lowConfidence)
             // 손을 놓치면 기준점을 버려, 다시 찾았을 때 커서가 튀지 않게 한다.
             mapper.reset()
-            resetGestures()
+            if isEngaged, let last = lastHandTime, time >= last, time - last <= settings.maxFrameGap {
+                // 손을 빠르게 넘기면 한두 프레임이 흐려져 손을 놓친다. 그 정도는 제스처 기록을 버리지 않고
+                // 판단기들에 '이번 프레임은 못 봤다'고만 알린다. 오래 못 보면 그때 모두 버린다.
+                _ = swipe.process(palm: nil, time: time)
+                _ = flick.process(palm: nil, time: time)
+                _ = scroll.process(point: nil, isPose: false, time: time)
+            } else {
+                resetGestures()
+            }
             return []
         }
         handVisible = true
+        lastHandTime = time
         guard isEngaged else {
+            readout.mode = .off
             mapper.reset()
             resetGestures()
             return []
         }
+        readout.mode = .pointer
 
         // 확대·축소가 가장 먼저다. 확대·축소 모드 중에는 커서, 스크롤, 스와이프를 모두 멈춘다.
         // (엄지를 크게 벌리면 편 손바닥처럼 보일 수 있어, 모드 중에는 스와이프를 보지 않는다.)
@@ -213,11 +265,13 @@ public final class HandMouseEngine {
         case .inactive:
             break
         case .began:
+            readout.mode = .zooming
             let actions = rollbackRecentMoves()
             resetTwoFinger()
             freezeCursor()
             return actions
         case .zooming(let direction):
+            readout.mode = .zooming
             resetTwoFinger()
             freezeCursor()
             if let direction = direction {
@@ -225,6 +279,7 @@ public final class HandMouseEngine {
             }
             return []
         case .holding:
+            readout.mode = .zooming
             resetTwoFinger()
             freezeCursor()
             return []
@@ -235,6 +290,7 @@ public final class HandMouseEngine {
         let flickPhase = flickStep(for: two, time: time)
         switch flickPhase {
         case .fired(let direction):
+            readout.mode = .coolingDown
             // 넘기기 직전에 움직인 커서를 되돌리고, 멈춰 둔 스크롤과 커서 이동은 버린다.
             var actions = rollbackRecentMoves()
             scroll.reset()
@@ -246,6 +302,7 @@ public final class HandMouseEngine {
             actions.append(.navigate(back ? .back : .forward))
             return actions
         case .coolingDown:
+            readout.mode = .coolingDown
             // 넘긴 직후 손을 되돌리는 동안에는 스크롤도 커서도 움직이지 않는다.
             scroll.reset()
             heldScroll = .zero
@@ -261,10 +318,12 @@ public final class HandMouseEngine {
         case .inactive:
             break
         case .began:
+            readout.mode = .scrolling
             let actions = rollbackRecentMoves()
             freezeCursor()
             return actions
         case .scrolling(let amount):
+            readout.mode = flickTracking ? .flickWatching : .scrolling
             freezeCursor()
             if flickTracking {
                 // 옆으로 빠르게 움직이는 중: 넘기기일 수 있으니 스크롤을 잠시 쌓아 둔다.
@@ -275,6 +334,7 @@ public final class HandMouseEngine {
             heldScroll = .zero
             return total == .zero ? [] : [.scroll(total)]
         case .holding:
+            readout.mode = .scrolling
             freezeCursor()
             return []
         }
@@ -286,6 +346,7 @@ public final class HandMouseEngine {
         }
         switch palmPhase {
         case .fired(let direction):
+            readout.mode = .coolingDown
             // 스와이프 직전 몇 프레임에 움직인 커서를 되돌리고, 멈춰 둔 이동은 버린다.
             var actions = rollbackRecentMoves()
             heldMove = .zero
@@ -303,16 +364,19 @@ public final class HandMouseEngine {
             }
             return actions
         case .coolingDown:
+            readout.mode = .coolingDown
             // 넘긴 직후 손을 되돌리는 동안에는 커서도 움직이지 않는다.
             heldMove = .zero
             mapper.reset()
             return []
         case .tracking:
+            readout.mode = flickTracking ? .flickWatching : .swipeWatching
             if let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth) {
                 heldMove += delta
             }
             return []
         case .idle:
+            readout.mode = .pointer
             let delta = mapper.process(point: sample.point, time: time, screenWidth: screenWidth)
             let held = heldMove
             heldMove = .zero
@@ -480,6 +544,8 @@ public final class HandMouseEngine {
             mapper.reset()
         }
         resetGestures()
+        readout.engaged = nowEngaged
+        if !nowEngaged { readout.mode = .off }
         return actions
     }
 
