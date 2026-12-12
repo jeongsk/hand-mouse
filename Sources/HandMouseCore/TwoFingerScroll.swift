@@ -127,3 +127,14 @@ public struct ScrollTracker {
         return .scrolling(whole)
     }
 }
+
+/// 두 손가락을 옆으로 휙 넘겨 보내는 방향. macOS 단축키 Command+[ / Command+] 와 같다.
+///
+/// 판단은 SwipeDetector를 가로만 켜서 그대로 쓴다. 손바닥 스와이프와 같은 규칙(짧은 시간 안에 일정 거리,
+/// 가로가 세로보다 충분히 클 것, 넘긴 뒤 쉬는 시간)이라, 천천히 옆으로 움직이는 가로 스크롤과는 속도로 갈린다.
+public enum NavigationDirection: String, Equatable, Codable {
+    /// 뒤로 (Command+[)
+    case back
+    /// 앞으로 (Command+])
+    case forward
+}

@@ -113,7 +113,58 @@ public struct HandMouseSettings: Equatable {
     /// 두 손가락 모양이 이 프레임 수만큼 이어져야 스크롤을 시작한다 (30fps에서 3프레임 = 0.1초).
     public var scrollEnterFrames: Int = 3
 
+    // 두 손가락 옆 넘기기로 뒤로/앞으로
+    /// 클러치가 켜진 동안 검지·중지만 편 손을 옆으로 휙 넘기면 뒤로/앞으로 간다 (Command+[ / Command+]).
+    public var backForwardEnabled: Bool = true
+    /// 트랙패드처럼: 손을 오른쪽으로 넘기면 뒤로, 왼쪽이면 앞으로. 끄면 반대.
+    public var backForwardNaturalDirection: Bool = true
+    /// 이 시간(초) 안에 옆으로 backForwardMinDistance 이상 움직이면 넘긴 것으로 본다.
+    public var backForwardWindow: Double = 0.25
+    /// 넘긴 것으로 볼 가로 이동 거리 (카메라 화면 폭 단위).
+    public var backForwardMinDistance: Double = 0.15
+    /// 이 속도(카메라 화면 폭/초) 이상으로 옆으로 움직이면 스크롤을 잠시 멈추고 넘기는지 지켜본다.
+    /// 이보다 느린 가로 이동은 그냥 가로 스크롤이다.
+    public var backForwardStartSpeed: Double = 0.6
+    /// 가로 이동이 세로 이동의 몇 배 이상이어야 하는지. 빠른 세로 스크롤이 넘기기로 잡히지 않게 한다.
+    public var backForwardDirectionRatio: Double = 2.5
+    /// 한 번 넘긴 뒤 다시 넘기지 않는 시간(초). 그동안 스크롤과 커서도 멈춘다.
+    public var backForwardCooldown: Double = 0.7
+
+    // 엄지·검지로 확대·축소
+    /// 클러치가 켜진 동안 중지·약지·새끼는 펴고 검지를 굽혀 엄지 쪽으로 모은 손('OK' 모양)으로 들어가,
+    /// 엄지와 검지를 벌리면 확대, 오므리면 축소한다 (Command+= / Command+-).
+    /// 손가락 끝이 가까우면 인식이 흔들려 기본으로 꺼 둔다.
+    public var zoomEnabled: Bool = false
+    /// 한 칸의 크기. 엄지·검지 간격(손바닥 폭 대비)이 이만큼 바뀌면 한 번 확대·축소한다. 클수록 덜 민감하다.
+    public var zoomStepSize: Double = 0.35
+    /// 한 번 확대·축소한 뒤 다시 보내기까지 쉬는 시간(초).
+    public var zoomMinInterval: Double = 0.15
+    /// 'OK' 손 모양이 이 프레임 수만큼 이어져야 확대·축소 모드에 들어간다.
+    public var zoomEnterFrames: Int = 4
+
     public init() {}
+
+    var backForwardConfig: SwipeDetector.Config {
+        var c = SwipeDetector.Config()
+        c.horizontalEnabled = true
+        c.verticalEnabled = false
+        c.window = backForwardWindow
+        c.minDistance = backForwardMinDistance
+        c.startSpeed = backForwardStartSpeed
+        c.directionRatio = backForwardDirectionRatio
+        c.cooldown = backForwardCooldown
+        c.maxFrameGap = maxFrameGap
+        return c
+    }
+
+    var zoomConfig: PinchZoomTracker.Config {
+        var c = PinchZoomTracker.Config()
+        c.stepSize = zoomStepSize
+        c.minInterval = zoomMinInterval
+        c.enterFrames = zoomEnterFrames
+        c.maxFrameGap = maxFrameGap
+        return c
+    }
 
     var scrollConfig: ScrollTracker.Config {
         var c = ScrollTracker.Config()
@@ -163,6 +214,9 @@ extension HandMouseSettings: Codable {
         case swipeDirectionRatio, swipeCooldown, openPalmExtensionRatio
         case verticalSwipeEnabled, verticalSwipeMinDistance
         case scrollEnabled, scrollSpeed, scrollNaturalDirection, scrollHorizontalEnabled, scrollFoldRatio, scrollEnterFrames
+        case backForwardEnabled, backForwardNaturalDirection, backForwardWindow, backForwardMinDistance
+        case backForwardStartSpeed, backForwardDirectionRatio, backForwardCooldown
+        case zoomEnabled, zoomStepSize, zoomMinInterval, zoomEnterFrames
     }
 
     public init(from decoder: Decoder) throws {
@@ -206,6 +260,17 @@ extension HandMouseSettings: Codable {
         read(.scrollHorizontalEnabled, into: &s.scrollHorizontalEnabled)
         read(.scrollFoldRatio, into: &s.scrollFoldRatio)
         read(.scrollEnterFrames, into: &s.scrollEnterFrames)
+        read(.backForwardEnabled, into: &s.backForwardEnabled)
+        read(.backForwardNaturalDirection, into: &s.backForwardNaturalDirection)
+        read(.backForwardWindow, into: &s.backForwardWindow)
+        read(.backForwardMinDistance, into: &s.backForwardMinDistance)
+        read(.backForwardStartSpeed, into: &s.backForwardStartSpeed)
+        read(.backForwardDirectionRatio, into: &s.backForwardDirectionRatio)
+        read(.backForwardCooldown, into: &s.backForwardCooldown)
+        read(.zoomEnabled, into: &s.zoomEnabled)
+        read(.zoomStepSize, into: &s.zoomStepSize)
+        read(.zoomMinInterval, into: &s.zoomMinInterval)
+        read(.zoomEnterFrames, into: &s.zoomEnterFrames)
         self = s
     }
 
@@ -246,5 +311,16 @@ extension HandMouseSettings: Codable {
         try c.encode(scrollHorizontalEnabled, forKey: .scrollHorizontalEnabled)
         try c.encode(scrollFoldRatio, forKey: .scrollFoldRatio)
         try c.encode(scrollEnterFrames, forKey: .scrollEnterFrames)
+        try c.encode(backForwardEnabled, forKey: .backForwardEnabled)
+        try c.encode(backForwardNaturalDirection, forKey: .backForwardNaturalDirection)
+        try c.encode(backForwardWindow, forKey: .backForwardWindow)
+        try c.encode(backForwardMinDistance, forKey: .backForwardMinDistance)
+        try c.encode(backForwardStartSpeed, forKey: .backForwardStartSpeed)
+        try c.encode(backForwardDirectionRatio, forKey: .backForwardDirectionRatio)
+        try c.encode(backForwardCooldown, forKey: .backForwardCooldown)
+        try c.encode(zoomEnabled, forKey: .zoomEnabled)
+        try c.encode(zoomStepSize, forKey: .zoomStepSize)
+        try c.encode(zoomMinInterval, forKey: .zoomMinInterval)
+        try c.encode(zoomEnterFrames, forKey: .zoomEnterFrames)
     }
 }

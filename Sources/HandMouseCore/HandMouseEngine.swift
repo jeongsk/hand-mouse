@@ -19,6 +19,10 @@ public enum MouseAction: Equatable {
     case appWindows
     /// 스크롤한다. 내용이 움직일 양(화면 포인트, 정수). y가 양수면 내용이 아래로, x가 양수면 오른쪽으로 간다.
     case scroll(Vec2)
+    /// 뒤로·앞으로 간다 (Command+[ / Command+]).
+    case navigate(NavigationDirection)
+    /// 한 칸 확대·축소한다 (Command+= / Command+-).
+    case zoom(ZoomDirection)
 }
 
 /// 손 추적 한 프레임의 결과.
@@ -73,16 +77,27 @@ public final class HandMouseEngine {
     private var heldMove = Vec2.zero
     /// 두 손가락 스크롤 판단기.
     private var scroll: ScrollTracker
+    /// 두 손가락 옆 넘기기(뒤로/앞으로) 판단기. 손바닥 스와이프와 같은 판단기를 가로만 켜서 쓴다.
+    private var flick: SwipeDetector
+    /// 넘기기 후보로 지켜보는 동안 멈춰 둔 스크롤. 넘기기가 아니면 한꺼번에 보내고, 맞으면 버린다.
+    private var heldScroll = Vec2.zero
+    /// 엄지·검지 확대·축소 판단기.
+    private var zoom: PinchZoomTracker
 
     public init(settings: HandMouseSettings = .default) {
         self.settings = settings
         mapper = PointerMapper(settings: settings)
         swipe = SwipeDetector(config: settings.swipeConfig)
         scroll = ScrollTracker(config: settings.scrollConfig)
+        flick = SwipeDetector(config: settings.backForwardConfig)
+        zoom = PinchZoomTracker(config: settings.zoomConfig)
     }
 
     /// 지금 스크롤 중인지 (메뉴 막대 상태 표시용).
     public var isScrolling: Bool { scroll.isScrolling }
+
+    /// 지금 확대·축소 모드인지 (메뉴 막대 상태 표시용).
+    public var isZooming: Bool { zoom.isActive }
 
     // MARK: - 상태
 
@@ -106,6 +121,15 @@ public final class HandMouseEngine {
         scroll.config = newSettings.scrollConfig
         if !newSettings.scrollEnabled {
             scroll.reset()
+        }
+        flick.config = newSettings.backForwardConfig
+        if !newSettings.backForwardEnabled {
+            flick.resetHistory()
+            heldScroll = .zero
+        }
+        zoom.config = newSettings.zoomConfig
+        if !newSettings.zoomEnabled {
+            zoom.reset()
         }
         guard modeChanged else { return [] }
         // 클러치 규칙이 바뀌면 안전하게 끈다.
@@ -160,50 +184,97 @@ public final class HandMouseEngine {
             handVisible = false
             // 손을 놓치면 기준점을 버려, 다시 찾았을 때 커서가 튀지 않게 한다.
             mapper.reset()
-            swipe.resetHistory()
-            scroll.reset()
-            heldMove = .zero
+            resetGestures()
             return []
         }
         handVisible = true
         guard isEngaged else {
             mapper.reset()
-            swipe.resetHistory()
-            scroll.reset()
-            heldMove = .zero
+            resetGestures()
             return []
         }
 
-        // 두 손가락 스크롤이 먼저다. 스크롤 중에는 커서와 스와이프를 모두 멈춘다.
-        switch scrollStep(for: sample, time: time) {
+        // 확대·축소가 가장 먼저다. 확대·축소 모드 중에는 커서, 스크롤, 스와이프를 모두 멈춘다.
+        // (엄지를 크게 벌리면 편 손바닥처럼 보일 수 있어, 모드 중에는 스와이프를 보지 않는다.)
+        switch zoomStep(for: sample, time: time) {
         case .inactive:
             break
         case .began:
-            var actions: [MouseAction] = []
-            let rollback = recentMoves.reduce(Vec2.zero, +)
-            if rollback.length > 0 {
-                actions.append(.move(-rollback))
+            let actions = rollbackRecentMoves()
+            resetTwoFinger()
+            freezeCursor()
+            return actions
+        case .zooming(let direction):
+            resetTwoFinger()
+            freezeCursor()
+            if let direction = direction {
+                return [.zoom(direction)]
             }
-            recentMoves.removeAll()
+            return []
+        case .holding:
+            resetTwoFinger()
+            freezeCursor()
+            return []
+        }
+
+        // 다음은 두 손가락 손 모양. 옆으로 휙 넘기면 뒤로/앞으로, 그 밖의 움직임은 스크롤이다.
+        let two = twoFingerInput(for: sample)
+        let flickPhase = flickStep(for: two, time: time)
+        switch flickPhase {
+        case .fired(let direction):
+            // 넘기기 직전에 움직인 커서를 되돌리고, 멈춰 둔 스크롤과 커서 이동은 버린다.
+            var actions = rollbackRecentMoves()
+            scroll.reset()
+            heldScroll = .zero
+            freezeCursor()
+            // 트랙패드처럼: 두 손가락을 오른쪽으로 넘기면 뒤로 간다.
+            let handMovedRight = direction == .right
+            let back = settings.backForwardNaturalDirection ? handMovedRight : !handMovedRight
+            actions.append(.navigate(back ? .back : .forward))
+            return actions
+        case .coolingDown:
+            // 넘긴 직후 손을 되돌리는 동안에는 스크롤도 커서도 움직이지 않는다.
+            scroll.reset()
+            heldScroll = .zero
+            freezeCursor()
+            return []
+        case .idle, .tracking:
+            break
+        }
+        let flickTracking = flickPhase == .tracking
+
+        // 스크롤 중에는 커서와 스와이프를 모두 멈춘다.
+        switch scrollStep(for: two, time: time) {
+        case .inactive:
+            break
+        case .began:
+            let actions = rollbackRecentMoves()
             freezeCursor()
             return actions
         case .scrolling(let amount):
             freezeCursor()
-            return amount == .zero ? [] : [.scroll(amount)]
+            if flickTracking {
+                // 옆으로 빠르게 움직이는 중: 넘기기일 수 있으니 스크롤을 잠시 쌓아 둔다.
+                heldScroll += amount
+                return []
+            }
+            let total = heldScroll + amount
+            heldScroll = .zero
+            return total == .zero ? [] : [.scroll(total)]
         case .holding:
             freezeCursor()
             return []
         }
 
-        switch swipePhase(for: sample, time: time) {
+        var palmPhase = swipePhase(for: sample, time: time)
+        if flickTracking && palmPhase == .idle {
+            // 스크롤에 들어가기 전에 두 손가락을 옆으로 넘기는 중이면 커서를 잠시 멈춰 둔다.
+            palmPhase = .tracking
+        }
+        switch palmPhase {
         case .fired(let direction):
             // 스와이프 직전 몇 프레임에 움직인 커서를 되돌리고, 멈춰 둔 이동은 버린다.
-            var actions: [MouseAction] = []
-            let rollback = recentMoves.reduce(Vec2.zero, +)
-            if rollback.length > 0 {
-                actions.append(.move(-rollback))
-            }
-            recentMoves.removeAll()
+            var actions = rollbackRecentMoves()
             heldMove = .zero
             mapper.reset()
             switch direction {
@@ -247,24 +318,77 @@ public final class HandMouseEngine {
         heldMove = .zero
     }
 
+    /// 직전 몇 프레임에 움직인 커서를 되돌리는 이동. 제스처에 들어가는 순간 쓴다.
+    private func rollbackRecentMoves() -> [MouseAction] {
+        let rollback = recentMoves.reduce(Vec2.zero, +)
+        recentMoves.removeAll()
+        return rollback.length > 0 ? [.move(-rollback)] : []
+    }
+
+    /// 두 손가락 손 모양 판단을 모두 버린다.
+    private func resetTwoFinger() {
+        scroll.reset()
+        flick.resetHistory()
+        heldScroll = .zero
+    }
+
+    /// 손을 놓치거나 클러치가 바뀌었을 때 모든 제스처 판단을 버린다. 쉬는 시간은 그대로 둔다.
+    private func resetGestures() {
+        swipe.resetHistory()
+        resetTwoFinger()
+        zoom.reset()
+        heldMove = .zero
+    }
+
+    /// 손바닥 중심(사용자 기준 x)과, 검지·중지만 편 손 모양인지.
+    private func twoFingerInput(for sample: HandSample) -> (point: Vec2?, isPose: Bool) {
+        guard let pose = sample.pose,
+              let center = pose.palmCenter(minConfidence: settings.minConfidence) else { return (nil, false) }
+        let point = Vec2(settings.mirrorX ? -center.x : center.x, center.y)
+        let isPose = pose.isTwoFingerPose(
+            minConfidence: settings.minConfidence,
+            extensionRatio: settings.openPalmExtensionRatio,
+            foldRatio: settings.scrollFoldRatio
+        )
+        return (point, isPose)
+    }
+
     /// 이번 프레임의 스크롤 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
-    private func scrollStep(for sample: HandSample, time: Double) -> ScrollStep {
+    private func scrollStep(for input: (point: Vec2?, isPose: Bool), time: Double) -> ScrollStep {
         guard settings.scrollEnabled, pressedButtons.isEmpty else {
             scroll.reset()
             return .inactive
         }
-        var point: Vec2?
-        var isPose = false
-        if let pose = sample.pose,
-           let center = pose.palmCenter(minConfidence: settings.minConfidence) {
-            point = Vec2(settings.mirrorX ? -center.x : center.x, center.y)
-            isPose = pose.isTwoFingerPose(
-                minConfidence: settings.minConfidence,
-                extensionRatio: settings.openPalmExtensionRatio,
-                foldRatio: settings.scrollFoldRatio
-            )
+        return scroll.process(point: input.point, isPose: input.isPose, time: time)
+    }
+
+    /// 이번 프레임의 두 손가락 넘기기 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
+    private func flickStep(for input: (point: Vec2?, isPose: Bool), time: Double) -> SwipePhase {
+        guard settings.backForwardEnabled, pressedButtons.isEmpty else {
+            flick.resetHistory()
+            heldScroll = .zero
+            return .idle
         }
-        return scroll.process(point: point, isPose: isPose, time: time)
+        return flick.process(palm: input.isPose ? input.point : nil, time: time)
+    }
+
+    /// 이번 프레임의 확대·축소 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
+    private func zoomStep(for sample: HandSample, time: Double) -> ZoomStep {
+        guard settings.zoomEnabled, pressedButtons.isEmpty else {
+            zoom.reset()
+            return .inactive
+        }
+        guard let pose = sample.pose else {
+            return zoom.process(ratio: nil, isStartPose: false, isHoldPose: false, time: time)
+        }
+        let minConfidence = settings.minConfidence
+        let ratio = settings.openPalmExtensionRatio
+        return zoom.process(
+            ratio: pose.pinchRatio(minConfidence: minConfidence),
+            isStartPose: pose.isZoomStartPose(minConfidence: minConfidence, extensionRatio: ratio),
+            isHoldPose: pose.hasThreeFingersUp(minConfidence: minConfidence, extensionRatio: ratio),
+            time: time
+        )
     }
 
     /// 이번 프레임의 스와이프 판단. 꺼져 있거나 버튼을 누르고 있으면(드래그 중) 보지 않는다.
@@ -340,9 +464,7 @@ public final class HandMouseEngine {
             recentMoves.removeAll()
             mapper.reset()
         }
-        swipe.resetHistory()
-        scroll.reset()
-        heldMove = .zero
+        resetGestures()
         return actions
     }
 

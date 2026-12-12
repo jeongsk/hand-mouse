@@ -78,6 +78,25 @@ final class CursorOutput {
 
         case .scroll(let amount):
             scroll(amount)
+
+        case .navigate(let direction):
+            // 브라우저·Finder 등의 '뒤로' (⌘[) / '앞으로' (⌘])
+            commandKey(direction == .back ? 33 : 30)
+
+        case .zoom(let direction):
+            // '확대' (⌘=) / '축소' (⌘-)
+            commandKey(direction == .zoomIn ? 24 : 27)
+        }
+    }
+
+    /// Command+키 단축키를 보낸다. 사용자가 누르고 있는 Option은 섞지 않는다.
+    private func commandKey(_ keyCode: CGKeyCode) {
+        for keyDown in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: keyDown) else { return }
+            event.flags = [.maskCommand]
+            // 키 감시가 이 가짜 키를 사용자의 입력으로 착각하지 않게 표시해 둔다.
+            event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+            event.post(tap: .cghidEventTap)
         }
     }
 

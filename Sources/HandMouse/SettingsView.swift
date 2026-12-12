@@ -76,6 +76,33 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
             }
 
+            Section("두 손가락 옆 넘기기로 뒤로/앞으로") {
+                Toggle("켜기", isOn: $store.settings.backForwardEnabled)
+                Toggle("트랙패드 방향 (손을 오른쪽으로 넘기면 뒤로)", isOn: $store.settings.backForwardNaturalDirection)
+                LabeledSlider(title: "넘기는 거리 (카메라 화면 폭 대비)", value: $store.settings.backForwardMinDistance, range: 0.05...0.4, format: "%.2f")
+                LabeledSlider(title: "판단 시간", value: $store.settings.backForwardWindow, range: 0.1...0.6, format: "%.2f초")
+                LabeledSlider(title: "스크롤을 멈추고 지켜볼 속도", value: $store.settings.backForwardStartSpeed, range: 0.2...2, format: "%.2f")
+                LabeledSlider(title: "가로 방향 엄격함 (가로/세로 비)", value: $store.settings.backForwardDirectionRatio, range: 1...5, format: "%.1f")
+                LabeledSlider(title: "넘긴 뒤 쉬는 시간", value: $store.settings.backForwardCooldown, range: 0.2...2, format: "%.2f초")
+                Text("클러치 키를 누른 채 검지와 중지만 편 손을 옆으로 휙 넘기면 뒤로(⌘[)·앞으로(⌘])를 보내요. 천천히 옆으로 움직이면 그냥 가로 스크롤이에요. 가로 스크롤하다 뒤로 가기가 되면 '넘기는 거리'나 '지켜볼 속도'를 올리세요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section("엄지·검지로 확대·축소 (실험)") {
+                Toggle("켜기", isOn: $store.settings.zoomEnabled)
+                LabeledSlider(title: "한 칸 크기 (클수록 덜 민감)", value: $store.settings.zoomStepSize, range: 0.15...0.8, format: "%.2f")
+                LabeledSlider(title: "한 칸 뒤 쉬는 시간", value: $store.settings.zoomMinInterval, range: 0.05...0.6, format: "%.2f초")
+                Stepper(
+                    "확대·축소 시작까지 이어질 프레임: \(store.settings.zoomEnterFrames)",
+                    value: $store.settings.zoomEnterFrames,
+                    in: 1...10
+                )
+                Text("클러치 키를 누른 채 중지·약지·새끼는 펴고 검지를 굽혀 엄지 쪽으로 모은 손('OK' 모양)을 잠깐 유지하면 확대·축소 모드에 들어가요. 그 상태에서 엄지와 검지를 벌리면 확대(⌘=), 오므리면 축소(⌘-)를 한 칸씩 보내요. 중지·약지·새끼를 접으면 끝나요. 손가락 끝이 가까우면 인식이 흔들려 기본으로 꺼 두었어요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("손 추적") {
                 Picker("커서 기준점", selection: $store.settings.referenceJoint) {
                     ForEach(HandJoint.allCases) { Text($0.displayName).tag($0) }
@@ -90,7 +117,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 820)
+        .frame(width: 520, height: 860)
     }
 
     private func keyPicker(_ title: String, selection: Binding<ModifierKey>) -> some View {
