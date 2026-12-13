@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B3A8F"/>
+      <stop offset="1" stop-color="#0E1338"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.42" cy="0.40" r="0.55">
+      <stop offset="0" stop-color="#4FD1FF" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4FD1FF" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <!-- 바탕: macOS 아이콘 격자의 둥근 사각형 (1024 중 824) -->
+  <rect x="100" y="112" width="824" height="824" rx="185" fill="#000000" fill-opacity="0.28"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#halo)"/>
+    <path d="M100 306 H924 M100 512 H924 M100 718 H924 M306 100 V924 M512 100 V924 M718 100 V924"
+          stroke="#7FA8FF" stroke-opacity="0.10" stroke-width="3"/>
+  </g>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="4"/>
+  <!-- 손 뼈대 (검지를 편 손) -->
+  <g>
+    <path d="M470 790 L392 700 L404 560 L486 540 L566 556 L630 598 L600 760 L470 790 Z" fill="none" stroke="#4FD1FF" stroke-width="70" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M486 540 L508 470 L556 462 L566 520" fill="none" stroke="#4FD1FF" stroke-width="68" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M566 556 L600 496 L644 504 L642 556" fill="none" stroke="#4FD1FF" stroke-width="66" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M630 598 L668 556 L702 574 L690 620" fill="none" stroke="#4FD1FF" stroke-width="64" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M392 700 L330 640 L300 578" fill="none" stroke="#4FD1FF" stroke-width="68" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M404 560 L398 440 L394 360 L390 290" fill="none" stroke="#4FD1FF" stroke-width="72" stroke-opacity="0.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M470 790 L392 700 L404 560 L486 540 L566 556 L630 598 L600 760 L470 790 Z" fill="none" stroke="#4FD1FF" stroke-width="48" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M486 540 L508 470 L556 462 L566 520" fill="none" stroke="#4FD1FF" stroke-width="46" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M566 556 L600 496 L644 504 L642 556" fill="none" stroke="#4FD1FF" stroke-width="44" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M630 598 L668 556 L702 574 L690 620" fill="none" stroke="#4FD1FF" stroke-width="42" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M392 700 L330 640 L300 578" fill="none" stroke="#4FD1FF" stroke-width="46" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M404 560 L398 440 L394 360 L390 290" fill="none" stroke="#4FD1FF" stroke-width="50" stroke-opacity="0.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M470 790 L392 700 L404 560 L486 540 L566 556 L630 598 L600 760 L470 790 Z" fill="none" stroke="#4FD1FF" stroke-width="26" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M486 540 L508 470 L556 462 L566 520" fill="none" stroke="#3A8FD6" stroke-width="24" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M566 556 L600 496 L644 504 L642 556" fill="none" stroke="#3A8FD6" stroke-width="22" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M630 598 L668 556 L702 574 L690 620" fill="none" stroke="#3A8FD6" stroke-width="20" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M392 700 L330 640 L300 578" fill="none" stroke="#4FD1FF" stroke-width="24" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M404 560 L398 440 L394 360 L390 290" fill="none" stroke="#7FE3FF" stroke-width="28" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g fill="#FFFFFF"><circle cx="470" cy="790" r="17"/><circle cx="392" cy="700" r="15"/><circle cx="404" cy="560" r="15"/><circle cx="486" cy="540" r="14"/><circle cx="566" cy="556" r="14"/><circle cx="630" cy="598" r="13"/><circle cx="508" cy="470" r="12"/><circle cx="556" cy="462" r="12"/><circle cx="566" cy="520" r="12"/><circle cx="600" cy="496" r="11"/><circle cx="644" cy="504" r="11"/><circle cx="642" cy="556" r="11"/><circle cx="668" cy="556" r="10"/><circle cx="702" cy="574" r="10"/><circle cx="690" cy="620" r="10"/><circle cx="330" cy="640" r="12"/><circle cx="300" cy="578" r="12"/><circle cx="398" cy="440" r="14"/><circle cx="394" cy="360" r="14"/></g>
+  <!-- 커서 기준점: 검지 끝 -->
+  <circle cx="390" cy="290" r="44" fill="#5CF2A0" fill-opacity="0.18"/>
+  <circle cx="390" cy="290" r="30" fill="none" stroke="#5CF2A0" stroke-width="10"/>
+  <circle cx="390" cy="290" r="13" fill="#5CF2A0"/>
+  <!-- 마우스 커서 -->
+  <g transform="translate(520 210) rotate(-8)">
+    <path d="M6 14 L6 264 L68 206 L110 300 L154 280 L112 188 L196 182 Z" fill="#000000" fill-opacity="0.30"/>
+    <path d="M0 0 L0 250 L62 192 L104 286 L148 266 L106 174 L190 168 Z"
+          fill="#FFFFFF" stroke="#0E1338" stroke-width="16" stroke-linejoin="round"/>
+  </g>
+</svg>
