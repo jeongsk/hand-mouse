@@ -395,8 +395,12 @@ Sources/HandMouse       macOS 앱 (카메라, Vision 손 추적, 키 감시, 이
 Tests/HandMouseCoreTests
 scripts                 build-app.sh(앱 번들), update.sh(업데이트), auto-update.sh(자동 업데이트),
                         setup-signing.sh(고정 서명), make-icon.py(아이콘), make-demo-video.py(소개 영상)
-docs/media              README 소개 영상 (MP4, GIF)
+docs                    홍보 페이지 (GitHub Pages, main의 /docs): index.html, assets(스타일·스크립트·아이콘),
+                        sitemap.xml, llms.txt(AI 검색·답변 엔진용 요약)
+docs/media              README와 홍보 페이지의 소개 영상 (MP4, GIF), 영상 미리보기와 공유용 이미지
 ```
+
+홍보 페이지의 '자주 묻는 질문', 구조화 데이터(`docs/index.html`의 JSON-LD), `docs/llms.txt`는 이 README의 사실을 옮겨 적은 것입니다. 기능이나 요구 사항이 바뀌면 세 곳도 함께 고치고, 바닥글의 '마지막 업데이트' 날짜와 `docs/sitemap.xml`의 `lastmod`도 바꿉니다.
 
 메뉴 막대 메뉴는 `Sources/HandMouse/AppDelegate.swift`, 메뉴 안 슬라이더는 `MenuSlider.swift`, '로그인할 때 열기'는 `LoginItem.swift`(macOS 로그인 항목, SMAppService)에 있습니다. 앱 쪽 물건 스위치(손 주변 특징값과 색 분포 만들기, 저장, 등록 진행)는 `Sources/HandMouse/ObjectClutch.swift`와 `AppController.swift`에 있습니다. 보정 마법사 창은 `Sources/HandMouse/CalibrationWizard.swift`에 있습니다.
 

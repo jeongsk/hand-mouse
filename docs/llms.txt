@@ -1,0 +1,31 @@
+# HandMouse
+
+> HandMouse는 맥북 내장 전면 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱입니다. Option 키를 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다. 카메라 영상은 저장하거나 밖으로 보내지 않고 모두 맥 안에서 처리합니다. 혼자 쓰려고 만든 개인용 프로젝트이며, 손 인식 품질과 기본값은 아직 실제 맥에서 다듬는 중입니다.
+
+## 핵심 사실
+
+- 플랫폼: macOS 13 이상. 빌드에 Xcode 15 이상 또는 Swift 5.9 이상 명령줄 도구가 필요합니다.
+- 만든 방식: Swift Package, 외부 의존성 없음. 손 추적은 Apple Vision(VNDetectHumanHandPoseRequest, 손 관절 21개), 커서와 키 출력은 CoreGraphics 이벤트.
+- 설치: 저장소를 받아 `./scripts/update.sh`로 빌드해 /Applications에 설치합니다. 같은 명령이나 1시간마다 도는 자동 업데이트로 업데이트합니다.
+- 권한: 카메라(손 위치 읽기), 손쉬운 사용(커서 이동과 클릭 보내기), 입력 모니터링(어느 앱에서든 Option·Command·Control 감지, 듣기만 함).
+
+## 쓰는 법 (기본 설정, 모두 Option을 누른 채)
+
+- 커서 이동: 검지만 펴고 손을 움직이면 트랙패드처럼 상대 이동합니다. 주먹·손바닥·두 손가락이면 커서가 멈춥니다.
+- 정밀 모드: 검지로 가리키는 중에 엄지를 접으면 30% 속도로 느려집니다.
+- 클릭: Option+Command는 왼쪽 클릭, Option+Control은 오른쪽 클릭, Command를 누른 채 움직이면 드래그.
+- 스크롤: 검지와 중지만 펴고 손을 움직입니다. 그 손을 오른쪽으로 휙 넘기면 뒤로, 왼쪽이면 앞으로.
+- 편 손바닥: 옆으로 넘기면 데스크탑 넘기기, 위로 올리면 Mission Control, 아래로 내리면 지금 앱의 창 모아 보기.
+- 확대·축소: 'OK' 손 모양에서 엄지·검지를 벌리거나 오므립니다. 실험 기능이라 기본으로 꺼져 있습니다.
+- 물건 스위치: Option 대신 등록한 물건(예: 볼펜)을 쥐고 있는 동안 켜지게 할 수 있습니다. 사진이 아니라 특징값만 저장합니다.
+- 손 보정 마법사: 여섯 가지 손을 보여 주면 감도와 손 모양 기준을 손에 맞춥니다.
+
+## 문서
+
+- [홍보 페이지](https://jeongsk.github.io/hand-mouse/): 기능, 제스처, 개인정보, 설치, 자주 묻는 질문
+- [README](https://github.com/jeongsk/hand-mouse/blob/main/README.md): 전체 설명서 (설정, 제스처 자세히, 권한, 업데이트, 아직 확인하지 못한 것)
+- [소스 코드](https://github.com/jeongsk/hand-mouse): GitHub 저장소
+
+## Optional
+
+- [소개 영상 (MP4, 41초)](https://jeongsk.github.io/hand-mouse/media/handmouse-demo.mp4): 손 모양별 동작을 그림으로 보여 주는 영상. 실제 카메라 화면은 아닙니다.
