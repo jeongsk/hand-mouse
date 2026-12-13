@@ -276,6 +276,12 @@ struct SettingsView: View {
                     Spacer()
                     Text(profile.name).foregroundColor(.secondary)
                 }
+                HStack {
+                    Text("알아보는 방법")
+                    Spacer()
+                    Text(profile.colorName.map { "\(profile.method.displayName) · \($0)" } ?? profile.method.displayName)
+                        .foregroundColor(.secondary)
+                }
                 Text("등록할 때 시험 결과: 쥔 손 \(percent(profile.heldAccuracy)), 빈손 \(percent(profile.emptyAccuracy))")
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -286,6 +292,16 @@ struct SettingsView: View {
             if objectModel.needsReRegistration {
                 Text("카메라 판정 방식이 바뀌어 지금 등록으로는 알아보지 못해요. 다시 등록해 주세요.")
                     .foregroundColor(.red)
+            }
+
+            Picker("등록할 때 알아보는 방법", selection: $objectModel.draftMethod) {
+                ForEach(ObjectDetectionMethod.allCases) { Text($0.displayName).tag($0) }
+            }
+            .disabled(objectModel.isRegistering)
+            if objectModel.draftMethod == .colorSticker {
+                Text("물건에 파랑, 초록, 분홍처럼 손과 주변에 없는 색 스티커를 붙이고 등록하세요. 쥔 손에서 스티커가 카메라에 보여야 해요.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             HStack {
