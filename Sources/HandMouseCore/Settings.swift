@@ -97,6 +97,19 @@ public struct HandMouseSettings: Equatable {
     public var invertY: Bool = false
     /// 세로 이동 배율. 손을 위아래로 움직이는 폭이 좁으면 보정 마법사가 키운다.
     public var verticalGain: Double = 1.0
+    /// 손을 멈춘 뒤 다시 움직이기 시작할 때는 미세 떨림 무시 폭의 이 배수만큼 움직여야 커서가 따라간다.
+    /// 멈춰 있는 동안의 떨림이 커서를 끌고 다니지 않게 한다. 1이면 끈다.
+    public var restStartFactor: Double = 2.5
+    /// 커서 이동이 이 시간(초) 동안 없으면 '멈춘 손'으로 본다.
+    public var restDelay: Double = 0.3
+
+    // 클릭할 때 커서 붙잡기
+    /// 클릭 키를 누르고 있는 동안과 뗀 직후 잠깐 커서를 그 자리에 붙잡아, 클릭이 밀리거나 짧은 드래그가 되지 않게 한다.
+    public var clickStabilizeEnabled: Bool = true
+    /// 클릭 키를 누른 채 이 거리(화면 포인트)보다 많이 움직이면 드래그로 보고 커서를 풀어 준다.
+    public var clickHoldDistance: Double = 12
+    /// 클릭 키를 뗀 뒤 커서를 붙잡아 둘 시간(초). 더블클릭 사이에 커서가 밀리지 않게 한다.
+    public var clickSettleTime: Double = 0.3
 
     // 정밀 모드
     /// 검지로 가리키는 동안 엄지를 접으면 커서를 느리게 한다.
@@ -264,6 +277,14 @@ public struct HandMouseSettings: Equatable {
         return c
     }
 
+    public var clickStabilizerConfig: ClickStabilizer.Config {
+        var c = ClickStabilizer.Config()
+        c.enabled = clickStabilizeEnabled
+        c.holdDistance = clickHoldDistance
+        c.settleTime = clickSettleTime
+        return c
+    }
+
     public var precisionConfig: PrecisionTracker.Config {
         var c = PrecisionTracker.Config()
         c.enabled = precisionEnabled
@@ -328,7 +349,8 @@ extension HandMouseSettings: Codable {
         case referenceJoint, minConfidence, maxFrameGap
         case minCutoff, beta, derivativeCutoff
         case speed, lowGain, highGain, accelLowSpeed, accelHighSpeed, deadzone, mirrorX, invertY
-        case verticalGain
+        case verticalGain, restStartFactor, restDelay
+        case clickStabilizeEnabled, clickHoldDistance, clickSettleTime
         case precisionEnabled, precisionFactor, precisionEnterSpread, precisionExitSpread, precisionThumbUnseenIsFolded
         case calibratedAt
         case releaseRollbackFrames
@@ -370,6 +392,11 @@ extension HandMouseSettings: Codable {
         read(.mirrorX, into: &s.mirrorX)
         read(.invertY, into: &s.invertY)
         read(.verticalGain, into: &s.verticalGain)
+        read(.restStartFactor, into: &s.restStartFactor)
+        read(.restDelay, into: &s.restDelay)
+        read(.clickStabilizeEnabled, into: &s.clickStabilizeEnabled)
+        read(.clickHoldDistance, into: &s.clickHoldDistance)
+        read(.clickSettleTime, into: &s.clickSettleTime)
         read(.precisionEnabled, into: &s.precisionEnabled)
         read(.precisionFactor, into: &s.precisionFactor)
         read(.precisionEnterSpread, into: &s.precisionEnterSpread)
@@ -439,6 +466,11 @@ extension HandMouseSettings: Codable {
         try c.encode(mirrorX, forKey: .mirrorX)
         try c.encode(invertY, forKey: .invertY)
         try c.encode(verticalGain, forKey: .verticalGain)
+        try c.encode(restStartFactor, forKey: .restStartFactor)
+        try c.encode(restDelay, forKey: .restDelay)
+        try c.encode(clickStabilizeEnabled, forKey: .clickStabilizeEnabled)
+        try c.encode(clickHoldDistance, forKey: .clickHoldDistance)
+        try c.encode(clickSettleTime, forKey: .clickSettleTime)
         try c.encode(precisionEnabled, forKey: .precisionEnabled)
         try c.encode(precisionFactor, forKey: .precisionFactor)
         try c.encode(precisionEnterSpread, forKey: .precisionEnterSpread)

@@ -49,6 +49,14 @@ public struct PointerMapper {
         return (settings.lowGain + (settings.highGain - settings.lowGain) * smooth) * settings.speed
     }
 
+    /// 이번에 커서를 움직이려면 넘어야 하는 이동 폭(카메라 화면 폭 단위).
+    /// 움직이는 중에는 미세 떨림 무시 폭이고, 한동안 멈춰 있었으면 그 배수다 (두 기준: 멈출 때와 움직일 때).
+    /// 멈춘 손의 떨림은 작은 폭에서 오가므로 큰 기준을 넘지 못하고, 일부러 움직이면 곧 넘는다.
+    public func startThreshold(sinceLastMove elapsed: Double) -> Double {
+        let resting = settings.restDelay > 0 && elapsed >= settings.restDelay
+        return resting ? settings.deadzone * max(settings.restStartFactor, 1) : settings.deadzone
+    }
+
     /// 새 손 위치를 넣고, 보낼 커서 이동(화면 포인트)을 돌려준다. 보낼 것이 없으면 nil.
     /// - Parameter screenWidth: 커서가 있는 화면의 폭(포인트). 이득 1이면 카메라 화면 폭만큼 움직였을 때 화면 폭만큼 간다.
     public mutating func process(point: Vec2, time: Double, screenWidth: Double) -> Vec2? {
@@ -65,7 +73,7 @@ public struct PointerMapper {
         }
 
         let delta = filtered - a.point
-        if delta.length < settings.deadzone {
+        if delta.length < startThreshold(sinceLastMove: time - a.time) {
             // 아주 작은 움직임은 버리지 않고 쌓아 둔다. 느린 미세 조정도 결국 커서에 반영된다.
             return nil
         }

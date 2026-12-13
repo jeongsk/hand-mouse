@@ -92,6 +92,8 @@ public final class HandMouseEngine {
     private var stillShapeFrames = 0
     /// 엄지를 접으면 커서를 느리게 하는 정밀 모드 판단기.
     private var precision: PrecisionTracker
+    /// 클릭하는 동안 커서를 붙잡아 두는 판단기.
+    private var clickHold: ClickStabilizer
 
     /// 손모양 가이드에 보여 줄 이번 프레임의 손 정보와 엔진 상태.
     public private(set) var readout = HandReadout()
@@ -104,7 +106,11 @@ public final class HandMouseEngine {
         flick = SwipeDetector(config: settings.backForwardConfig)
         zoom = PinchZoomTracker(config: settings.zoomConfig)
         precision = PrecisionTracker(config: settings.precisionConfig)
+        clickHold = ClickStabilizer(config: settings.clickStabilizerConfig)
     }
+
+    /// 지금 클릭 때문에 커서를 붙잡아 두고 있는지.
+    public var isHoldingForClick: Bool { clickHold.isHolding }
 
     /// 지금 정밀 모드인지 (메뉴 막대 상태 표시용).
     public var isPrecise: Bool { precision.isActive }
@@ -160,6 +166,7 @@ public final class HandMouseEngine {
             zoom.reset()
         }
         precision.config = newSettings.precisionConfig
+        clickHold.config = newSettings.clickStabilizerConfig
         return actions
     }
 
@@ -409,7 +416,8 @@ public final class HandMouseEngine {
             heldMove = .zero
             // 스와이프가 아니었으면 멈춰 둔 이동을 이번 이동과 합쳐 보낸다.
             guard delta != nil || held.length > 0 else { return [] }
-            let total = held + (delta ?? .zero)
+            // 클릭하는 동안에는 작은 이동을 붙잡아 둔다. 드래그할 만큼 움직이면 그때 한꺼번에 보낸다.
+            guard let total = clickHold.process(held + (delta ?? .zero), time: time) else { return [] }
             recordMove(total)
             return [.move(total)]
         }
@@ -572,6 +580,7 @@ public final class HandMouseEngine {
             pressedButtons.removeAll()
             recentMoves.removeAll()
             mapper.reset()
+            clickHold.reset()
         }
         resetGestures()
         readout.engaged = nowEngaged
@@ -605,11 +614,13 @@ public final class HandMouseEngine {
                 // 클러치가 켜진 동안 새로 누른 경우에만 클릭한다. 미리 누르고 있던 키는 무시한다.
                 if isEngaged && !pressedButtons.contains(button) {
                     pressedButtons.insert(button)
+                    clickHold.buttonDown()
                     actions.append(.buttonDown(button))
                 }
             } else if was && !now {
                 if pressedButtons.contains(button) {
                     pressedButtons.remove(button)
+                    if pressedButtons.isEmpty { clickHold.buttonUp() }
                     actions.append(.buttonUp(button))
                 }
             }
