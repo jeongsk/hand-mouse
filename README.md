@@ -1,7 +1,48 @@
-# HandMouse
+<p align="center">
+  <img src="Resources/icon/AppIcon-512.png" width="128" alt="HandMouse 아이콘">
+</p>
 
-맥북 내장 카메라로 손을 읽어 커서를 움직이는 개인용 메뉴 막대 앱입니다.
-키를 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다. 팔을 들 필요 없이 책상 위 낮은 손으로 쓰는 것을 목표로 했습니다.
+<h1 align="center">HandMouse</h1>
+
+<p align="center">맥북 내장 카메라로 손을 읽어 커서를 움직이는 개인용 메뉴 막대 앱</p>
+
+Option 키를 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다. 팔을 들 필요 없이 책상 위 낮은 손으로 쓰는 것을 목표로 했습니다.
+
+<p align="center">
+  <a href="docs/media/handmouse-demo.mp4"><img src="docs/media/handmouse-demo.gif" width="720" alt="HandMouse 소개 영상: 손 모양별 동작"></a>
+</p>
+
+<p align="center"><a href="docs/media/handmouse-demo.mp4">MP4로 보기 (41초)</a> · 실제 카메라 화면이 아니라 동작을 그림으로 보여 주는 소개 영상입니다.</p>
+
+## 한눈에 보기
+
+- **커서**: Option을 누른 채 검지로 가리키고 손을 움직이면 트랙패드처럼 따라옵니다. 엄지를 접으면 정밀 모드(30% 속도).
+- **클릭**: Option을 누른 채 Command는 왼쪽 클릭, Control은 오른쪽 클릭, Command를 누른 채 움직이면 드래그.
+- **제스처**: 두 손가락 스크롤, 두 손가락 옆 넘기기로 뒤로/앞으로, 편 손바닥으로 데스크탑 넘기기·Mission Control·앱 창 보기, 엄지·검지 확대·축소(실험, 기본 꺼짐).
+- **커서 멈춤**: 검지로 가리킬 때만 커서가 움직이고, 주먹·손바닥·두 손가락이면 그 자리에 멈춥니다.
+- **손모양 가이드**: 앱이 읽은 손 뼈대와 지금 상태를 화면 구석에 보여 줍니다.
+- **손 보정 마법사**: 손을 여섯 가지로 보여 주면 감도와 손 모양 기준을 내 손에 맞춥니다.
+- **물건 스위치**: Option 대신 등록한 물건(예: 볼펜)을 쥐고 있는 동안 켜지게 할 수 있습니다.
+- **업데이트**: `./scripts/update.sh` 한 줄, 또는 메뉴의 '업데이트 확인'과 1시간마다 자동 업데이트.
+- **개인정보**: 카메라 영상은 저장하거나 밖으로 보내지 않고, 모두 맥 안에서 처리합니다.
+
+## 빠른 시작
+
+```sh
+git clone git@github.com:jeongsk/hand-mouse.git
+cd hand-mouse
+./scripts/setup-signing.sh   # 선택: 다시 빌드해도 권한이 유지되게 고정 서명 (한 번만)
+./scripts/update.sh          # 빌드해서 /Applications에 설치하고 켜기
+```
+
+처음 켜면 카메라, 손쉬운 사용, 입력 모니터링 권한을 묻습니다 ([권한](#권한)). 준비가 끝나면 [손 보정 마법사](#손-보정-마법사)가 한 번 뜹니다.
+
+## 목차
+
+- [쓰는 법](#쓰는-법-기본-설정) · [정밀 모드](#정밀-모드-엄지를-접으면-느리게) · [손 보정 마법사](#손-보정-마법사) · [손모양 가이드](#손모양-가이드)
+- [빌드](#빌드) · [업데이트](#업데이트-명령-하나로) · [자동 업데이트](#자동-업데이트와-메뉴의-업데이트-확인) · [권한](#권한) · [설정](#설정)
+- 제스처 자세히: [물건 스위치](#물건-스위치-option-대신-물건을-쥐면-켜기) · [데스크탑 넘기기](#손바닥-스와이프로-데스크탑-넘기기) · [Mission Control](#손바닥-위아래로-mission-control-앱-창-보기) · [두 손가락 스크롤](#두-손가락-스크롤) · [뒤로/앞으로](#두-손가락-옆-넘기기로-뒤로앞으로) · [확대·축소](#엄지검지로-확대축소-실험-기본-꺼짐)
+- [앱 아이콘과 소개 영상](#앱-아이콘) · [구조](#구조) · [아직 실제 기기에서 확인하지 못한 것](#아직-실제-기기에서-확인하지-못한-것)
 
 ## 쓰는 법 (기본 설정)
 
@@ -308,6 +349,10 @@ Option을 누른 채 **검지와 중지만 편 손**(스크롤 손 모양)을 �
 
 Finder나 Dock에 예전 빈 아이콘이 남아 있으면 `killall Dock`으로 새로 고칠 수 있습니다.
 
+## 소개 영상
+
+README 맨 위의 영상(`docs/media/handmouse-demo.mp4`, 미리보기 `handmouse-demo.gif`)은 실제 카메라 화면이 아니라 `scripts/make-demo-video.py`로 손 뼈대와 커서를 그려 만든 모션 그래픽입니다. 기능이 바뀌어 영상을 다시 만들 때는 스크립트 맨 위의 설명대로 실행합니다 (pycairo, cairosvg, ffmpeg, 나눔 글꼴 필요).
+
 ## 구조
 
 ```
@@ -324,8 +369,12 @@ Sources/HandMouseCore   플랫폼과 무관한 핵심 로직 (테스트 대상)
   ObjectSwitch          물건 스위치: 켜는 방법, 등록 기준값 정하기, 판정 점수, 켜고 끄는 여유, 손 주변 자르기
   ModifierKeys          왼쪽·오른쪽 수정 키 구분
   Settings              설정값과 저장 형식
-Sources/HandMouse       macOS 앱 (카메라, Vision 손 추적, 키 감시, 이벤트 출력, 메뉴, 설정 창, 손모양 가이드 창)
+Sources/HandMouse       macOS 앱 (카메라, Vision 손 추적, 키 감시, 이벤트 출력, 메뉴, 설정 창, 손모양 가이드 창,
+                        보정 마법사 창, 업데이트 확인)
 Tests/HandMouseCoreTests
+scripts                 build-app.sh(앱 번들), update.sh(업데이트), auto-update.sh(자동 업데이트),
+                        setup-signing.sh(고정 서명), make-icon.py(아이콘), make-demo-video.py(소개 영상)
+docs/media              README 소개 영상 (MP4, GIF)
 ```
 
 앱 쪽 물건 스위치(손 주변 특징값 만들기, 저장, 등록 진행)는 `Sources/HandMouse/ObjectClutch.swift`와 `AppController.swift`에 있습니다. 보정 마법사 창은 `Sources/HandMouse/CalibrationWizard.swift`에 있습니다.
