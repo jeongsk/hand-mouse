@@ -48,7 +48,7 @@ swift test
 - 손 모양 판단에는 기준 두 개(들어가는 값, 나오는 값)를 두어 경계에서 깜빡이지 않게 하는 방식을 씁니다. 새 판단도 같은 방식을 따릅니다.
 - 커서가 갑자기 튀지 않게 속도 변화는 부드럽게 바꿉니다.
 - 설정은 `HandMouseSettings`(`Sources/HandMouseCore/Settings.swift`)에 있고 UserDefaults 키 `HandMouseSettings.v1`에 JSON으로 저장됩니다. 새 필드는 기본값을 두고, 예전 JSON에 키가 없어도 읽히게 합니다(디코딩은 키별로 기본값을 씀). 저장 키 이름은 바꾸지 않습니다.
-- 보정 마법사가 바꾸는 값은 `calibratedKeys`에 등록해야 '보정 값 되돌리기'가 그 값을 되돌립니다.
+- 보정 마법사가 바꾸는 값은 `CalibratedKey` 열거형(`Settings.swift`)에 추가해야 '보정 값 되돌리기'가 그 값을 되돌립니다.
 - 앱 쪽 Vision 처리는 카메라 큐에서, 엔진 처리는 엔진 큐에서, UI는 메인 스레드에서 합니다. 스레드를 넘을 때는 기존 `AppController`의 방식을 따릅니다.
 
 ## 문서와 언어
