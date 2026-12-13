@@ -5,3 +5,6 @@ build/
 xcuserdata/
 DerivedData/
 .DS_Store
+
+# 실수로 들어간 파이썬 패키지 파일
+*.whl
