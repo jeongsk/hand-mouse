@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HandMouse · 손끝으로 움직이는 맥</title>
+  <meta name="description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱. Option을 누르는 동안만 손을 따라가고, 영상은 맥 밖으로 나가지 않습니다.">
+  <meta name="theme-color" content="#070a1f">
+  <meta property="og:title" content="HandMouse · 손끝으로 움직이는 맥">
+  <meta property="og:description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="cursor-glow" aria-hidden="true"></div>
+
+  <header class="nav" id="top">
+    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="32" height="32"><span>HandMouse</span></a>
+    <nav>
+      <a href="#how">원리</a>
+      <a href="#studio">제스처</a>
+      <a href="#object">물건 스위치</a>
+      <a href="#privacy">개인정보</a>
+      <a href="#start">시작하기</a>
+    </nav>
+    <a class="btn btn-ghost small" href="https://github.com/jeongsk/hand-mouse">GitHub</a>
+  </header>
+
+  <main>
+    <!-- 첫 화면 -->
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow reveal"><span class="dot"></span> macOS 메뉴 막대 앱 · 개인용 프로젝트</p>
+        <h1 class="headline">
+          <span class="line"><span class="split">손끝이</span></span>
+          <span class="line"><span class="split grad">마우스가 됩니다</span></span>
+        </h1>
+        <p class="lead reveal">맥북 내장 카메라로 손을 읽어 커서를 움직입니다.<br>Option을 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다.<br>팔을 들지 않고 책상 위 낮은 손으로 쓰도록 만들었습니다.</p>
+        <div class="cta reveal">
+          <a class="btn btn-primary magnetic" href="#start"><span>설치하기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-ghost magnetic" href="#studio"><span>제스처 보기</span></a>
+        </div>
+        <ul class="chips reveal">
+          <li>macOS 13 이상</li><li>외부 의존성 없음</li><li>영상은 맥 안에서만</li>
+        </ul>
+      </div>
+
+      <div class="hero-stage" id="heroStage">
+        <div class="orbit o1" aria-hidden="true"></div>
+        <div class="orbit o2" aria-hidden="true"></div>
+        <svg class="hero-hand" id="heroHand" viewBox="0 0 200 240" role="img" aria-label="검지를 편 손 뼈대와 커서"></svg>
+        <div class="hud hud-a glass"><b class="hud-title">포인터</b><span>손 모양: 검지</span></div>
+        <div class="hud hud-b glass"><kbd>⌥</kbd><span>누르는 동안만 켜짐</span></div>
+        <div class="hud hud-c glass"><i class="live"></i><span>Vision 손 관절 21개</span></div>
+      </div>
+
+      <a class="scroll-hint" href="#how" aria-label="아래로"><span></span></a>
+    </section>
+
+    <!-- 흐르는 띠 -->
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        <span>Option을 누를 때만</span><b>✦</b><span>트랙패드 같은 상대 이동</span><b>✦</b><span>정밀 모드 30% 속도</span><b>✦</b><span>손 보정 마법사</span><b>✦</b><span>물건 스위치</span><b>✦</b><span>1€ 필터</span><b>✦</b><span>1시간마다 자동 업데이트</span><b>✦</b>
+        <span>Option을 누를 때만</span><b>✦</b><span>트랙패드 같은 상대 이동</span><b>✦</b><span>정밀 모드 30% 속도</span><b>✦</b><span>손 보정 마법사</span><b>✦</b><span>물건 스위치</span><b>✦</b><span>1€ 필터</span><b>✦</b><span>1시간마다 자동 업데이트</span><b>✦</b>
+      </div>
+    </div>
+
+    <!-- 원리 -->
+    <section class="section" id="how">
+      <div class="section-head">
+        <p class="kicker reveal">어떻게 움직이나요</p>
+        <h2 class="reveal">카메라 → 손 모양 → 커서,<br><span class="grad">모두 맥 안에서</span></h2>
+      </div>
+      <ol class="steps">
+        <li class="step tilt reveal">
+          <div class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="12" width="36" height="26" rx="6"/><circle cx="24" cy="25" r="7"/><circle cx="24" cy="25" r="2.5" class="fill"/></svg></div>
+          <h3>손을 찾고</h3>
+          <p>내장 전면 카메라 영상에서 Apple Vision이 손 관절 21개를 읽습니다.</p>
+        </li>
+        <li class="step tilt reveal">
+          <div class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 40V22M18 22V10M24 40V24M30 40V26M36 40V30M12 34l-2-6"/><circle cx="18" cy="10" r="3" class="fill"/></svg></div>
+          <h3>손 모양을 읽고</h3>
+          <p>검지, 두 손가락, 편 손바닥, 주먹을 가립니다. 기준을 두 개 두어 경계에서 깜빡이지 않습니다.</p>
+        </li>
+        <li class="step tilt reveal">
+          <div class="step-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8v28l7-7 5 11 5-2-5-11h10z" class="fill"/></svg></div>
+          <h3>커서로 바꿉니다</h3>
+          <p>1€ 필터로 떨림을 거르고, 천천히는 정밀하게 빠르게는 멀리 가는 가속 곡선을 씁니다.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- 제스처 스튜디오 -->
+    <section class="section" id="studio">
+      <div class="section-head">
+        <p class="kicker reveal">제스처</p>
+        <h2 class="reveal">Option을 누른 채,<br><span class="grad">손 모양 하나로</span></h2>
+        <p class="sub reveal">손 모양을 누르면 앱이 무엇을 하는지 보여 줍니다. 오른쪽은 실제 앱이 화면 구석에 띄우는 손모양 가이드를 본뜬 것입니다.</p>
+      </div>
+
+      <div class="studio reveal">
+        <div class="tabs" role="tablist" id="gestureTabs"></div>
+        <div class="studio-body">
+          <div class="screen glass" id="screen">
+            <div class="screen-bar"><i></i><i></i><i></i><span id="screenTitle">포인터</span></div>
+            <div class="desktops" id="desktops">
+              <div class="desk d1">
+                <div class="win w1"><div class="win-bar"></div><div class="rows" id="scrollRows"></div></div>
+                <div class="target" id="target"><span>작은 버튼</span></div>
+              </div>
+              <div class="desk d2"><div class="win w2"><div class="win-bar"></div><div class="big-text">데스크탑 2</div></div></div>
+            </div>
+            <div class="mc" id="mc"><div></div><div></div><div></div><div></div></div>
+            <svg class="mouse-cursor" id="mouseCursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v19l5-5 4 8 4-2-4-8h7z"/></svg>
+            <div class="toast" id="toast"></div>
+          </div>
+          <div class="guide glass">
+            <div class="guide-title" id="guideTitle">포인터</div>
+            <div class="guide-shape" id="guideShape">손 모양: 검지</div>
+            <svg class="guide-hand" id="guideHand" viewBox="0 0 200 240" aria-hidden="true"></svg>
+            <div class="fingers" id="fingers"></div>
+            <p class="guide-desc" id="guideDesc"></p>
+          </div>
+        </div>
+        <div class="progress"><i id="studioProgress"></i></div>
+      </div>
+    </section>
+
+    <!-- 키 -->
+    <section class="section" id="keys">
+      <div class="section-head">
+        <p class="kicker reveal">클릭은 키로</p>
+        <h2 class="reveal">손은 가리키고,<br><span class="grad">누르는 건 키보드가</span></h2>
+        <p class="sub reveal">클릭을 손짓으로 흉내 내지 않고 키로 합니다. 왼쪽·오른쪽 키를 구분하고, 어떤 키를 쓸지는 설정에서 바꿀 수 있습니다.</p>
+      </div>
+      <div class="keys">
+        <div class="keycard glass reveal" data-combo="opt">
+          <div class="keyrow"><kbd class="k wide">⌥ option</kbd></div>
+          <h3>누르는 동안 손 조작</h3><p>떼면 바로 멈춥니다. 누를 때마다 켜고 끄는 방식으로도 바꿀 수 있습니다.</p>
+        </div>
+        <div class="keycard glass reveal" data-combo="cmd">
+          <div class="keyrow"><kbd class="k">⌥</kbd><em>+</em><kbd class="k wide">⌘ command</kbd></div>
+          <h3>왼쪽 클릭</h3><p>Command를 누른 채 손을 움직이면 드래그, 떼면 놓기입니다.</p>
+        </div>
+        <div class="keycard glass reveal" data-combo="ctrl">
+          <div class="keyrow"><kbd class="k">⌥</kbd><em>+</em><kbd class="k wide">⌃ control</kbd></div>
+          <h3>오른쪽 클릭</h3><p>Option을 누른 채 다른 키를 치면 손 조작은 켜지지 않아 특수 문자 입력과 겹치지 않습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 물건 스위치 -->
+    <section class="section split-section" id="object">
+      <div class="object-visual reveal">
+        <div class="obj-stage glass">
+          <svg class="obj-hand" id="objHand" viewBox="0 0 200 240" aria-hidden="true"></svg>
+          <svg class="pen" id="pen" viewBox="0 0 40 220" aria-hidden="true">
+            <defs><linearGradient id="penG" x1="0" x2="1"><stop offset="0" stop-color="#ffbf4d"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
+            <rect x="12" y="10" width="16" height="170" rx="8" fill="url(#penG)"/>
+            <rect x="12" y="10" width="16" height="30" rx="6" fill="#fff" opacity=".85"/>
+            <path d="M12 178h16l-8 32z" fill="#f2e6d8"/><path d="M18 202h4l-2 8z" fill="#222"/>
+          </svg>
+          <div class="score">
+            <div class="score-row"><span>지금 판정</span><b id="objState" class="off">꺼짐</b></div>
+            <div class="meter"><i id="objMeter"></i><em class="th"></em></div>
+            <div class="score-row tiny"><span>쥔 손</span><span>빈손</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="object-copy">
+        <p class="kicker reveal">물건 스위치</p>
+        <h2 class="reveal">볼펜을 쥐면 켜지고,<br><span class="grad">내려놓으면 꺼집니다</span></h2>
+        <p class="sub reveal">Option 대신 등록한 물건을 스위치로 씁니다. 쥔 손과 빈손을 3초씩 보여 주면 등록이 끝나고, 몇 %를 맞혔는지 바로 알려 줍니다.</p>
+        <ul class="ticks reveal">
+          <li><b>0.35초</b>마다 손 주변만 잘라 Vision 이미지 특징값을 비교합니다.</li>
+          <li><b>2번</b> 이어서 알아보면 켜지고, 놓은 뒤 <b>1초</b> 여유를 두고 꺼집니다.</li>
+          <li>켜는 방법은 세 가지: 키로만 · 물건을 쥐면 · 키 또는 물건</li>
+          <li>물건으로 켜진 동안에도 클릭은 키로 합니다.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 기능 -->
+    <section class="section" id="features">
+      <div class="section-head">
+        <p class="kicker reveal">손에 맞추는 기능</p>
+        <h2 class="reveal">써 볼수록<br><span class="grad">내 손에 맞게</span></h2>
+      </div>
+      <div class="bento">
+        <article class="card tilt reveal span2">
+          <div class="card-glow"></div>
+          <span class="tag pink">정밀 모드</span>
+          <h3>엄지를 접으면 30% 속도</h3>
+          <p>작은 버튼이나 글자 사이를 누를 때 엄지만 손바닥 쪽으로 접으세요. 속도는 0.12초에 걸쳐 부드럽게 바뀌어 커서가 멈칫하지 않습니다.</p>
+          <div class="speed"><i class="fast"></i><i class="slow"></i></div>
+        </article>
+        <article class="card tilt reveal">
+          <div class="card-glow"></div>
+          <span class="tag">손 보정 마법사</span>
+          <h3>여섯 가지 손으로 끝</h3>
+          <p>검지, 범위 훑기, 엄지 접기, 손바닥, 두 손가락, 주먹. 감도와 손 모양 기준을 내 손에 맞춥니다.</p>
+          <div class="six"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="card tilt reveal">
+          <div class="card-glow"></div>
+          <span class="tag">손모양 가이드</span>
+          <h3>앱이 본 손을 그대로</h3>
+          <p>편 손가락은 하늘색, 접은 손가락은 흐린 파랑, 애매하면 주황, 안 보이면 빨강.</p>
+          <div class="legend"><i style="--c:#59e6ff"></i><i style="--c:#5a80b3"></i><i style="--c:#ffbf4d"></i><i style="--c:#ff6666"></i></div>
+        </article>
+        <article class="card tilt reveal">
+          <div class="card-glow"></div>
+          <span class="tag green">커서 멈춤</span>
+          <h3>검지일 때만 움직임</h3>
+          <p>주먹·손바닥·두 손가락이면 커서가 그 자리에 섭니다. 주먹 쥐고 손을 옮겼다가 다시 가리키면 됩니다.</p>
+        </article>
+        <article class="card tilt reveal">
+          <div class="card-glow"></div>
+          <span class="tag">업데이트</span>
+          <h3>명령 하나, 또는 자동</h3>
+          <p><code>./scripts/update.sh</code> 한 줄로 빌드·설치·재실행. 켜 두면 1시간마다 알아서, 손 조작 중에는 기다렸다가.</p>
+        </article>
+        <article class="card tilt reveal">
+          <div class="card-glow"></div>
+          <span class="tag amber">실험</span>
+          <h3>엄지·검지 확대·축소</h3>
+          <p>'OK' 손 모양에서 벌리면 확대, 오므리면 축소. 기본으로 꺼져 있습니다.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 개인정보 -->
+    <section class="section privacy" id="privacy">
+      <div class="shield reveal" aria-hidden="true">
+        <svg viewBox="0 0 120 140"><path class="sh" d="M60 6l48 18v40c0 34-22 58-48 70C34 122 12 98 12 64V24z"/><path class="ck" d="M38 70l15 15 30-32"/></svg>
+        <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      </div>
+      <div class="section-head center">
+        <p class="kicker reveal">개인정보</p>
+        <h2 class="reveal">카메라 영상은<br><span class="grad">맥 밖으로 나가지 않습니다</span></h2>
+        <p class="sub reveal">영상은 저장하지 않고 어디에도 보내지 않습니다. 물건 스위치도 사진이 아니라 특징값만 이 맥에 저장합니다. 입력 모니터링은 Option·Command·Control을 듣기만 하고 막거나 바꾸지 않습니다.</p>
+      </div>
+      <div class="perms">
+        <div class="perm glass reveal"><b>카메라</b><span>손 위치 읽기</span></div>
+        <div class="perm glass reveal"><b>손쉬운 사용</b><span>커서 이동과 클릭 보내기</span></div>
+        <div class="perm glass reveal"><b>입력 모니터링</b><span>어느 앱에서든 키 감지</span></div>
+      </div>
+    </section>
+
+    <!-- 소개 영상 -->
+    <section class="section" id="demo">
+      <div class="section-head center">
+        <p class="kicker reveal">소개 영상</p>
+        <h2 class="reveal">41초로 보는 <span class="grad">HandMouse</span></h2>
+        <p class="sub reveal">실제 카메라 화면이 아니라 손 모양별 동작을 그림으로 보여 주는 영상입니다.</p>
+      </div>
+      <div class="video-frame reveal">
+        <video src="media/handmouse-demo.mp4" poster="" autoplay muted loop playsinline controls preload="metadata"></video>
+      </div>
+    </section>
+
+    <!-- 시작하기 -->
+    <section class="section" id="start">
+      <div class="section-head center">
+        <p class="kicker reveal">시작하기</p>
+        <h2 class="reveal">명령 세 줄이면<br><span class="grad">메뉴 막대에 손이 뜹니다</span></h2>
+      </div>
+      <div class="terminal glass reveal">
+        <div class="term-bar"><i></i><i></i><i></i><span>Terminal</span><button class="copy" id="copyBtn" type="button">복사</button></div>
+<pre id="termCode"><code><span class="c"># 받기</span>
+git clone git@github.com:jeongsk/hand-mouse.git
+cd hand-mouse
+<span class="c"># 선택: 다시 빌드해도 권한이 유지되게 고정 서명 (한 번만)</span>
+./scripts/setup-signing.sh
+<span class="c"># 빌드해서 /Applications에 설치하고 켜기</span>
+./scripts/update.sh</code></pre>
+      </div>
+      <p class="req reveal">필요한 것: macOS 13 이상, Xcode 15 이상 (또는 Swift 5.9 이상 명령줄 도구). 처음 켜면 카메라, 손쉬운 사용, 입력 모니터링 권한을 묻고, 준비가 끝나면 손 보정 마법사가 한 번 뜹니다.</p>
+    </section>
+
+    <section class="outro">
+      <h2 class="reveal"><span class="grad">손을 들지 않아도 됩니다.</span><br>가리키기만 하세요.</h2>
+      <a class="btn btn-primary magnetic reveal" href="https://github.com/jeongsk/hand-mouse"><span>GitHub에서 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div><img src="assets/icon.svg" alt="" width="22" height="22"> HandMouse</div>
+    <p>혼자 쓰려고 만든 개인용 앱입니다. 손 인식 품질과 기본값은 아직 실제 맥에서 다듬는 중입니다.</p>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

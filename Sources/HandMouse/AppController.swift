@@ -63,10 +63,11 @@ final class AppController {
         let settings = settingsStore.settings
         engine = HandMouseEngine(settings: settings)
         tracker.setJoint(settings.referenceJoint)
-        tracker.setObjectConfig(Self.objectWatchConfig(settings))
         let profile = profileStore.load()
+        tracker.setObjectConfig(Self.objectWatchConfig(settings, method: profile?.method ?? .shape))
         objectSwitch = ObjectSwitch(profile: profile, config: settings.objectSwitchConfig, sensitivity: settings.objectSensitivity)
         objectModel.profile = profile
+        objectModel.draftMethod = profile?.method ?? .shape
         objectModel.controller = self
         settingsStore.onChange = { [weak self] settings in
             self?.apply(settings: settings)
@@ -286,7 +287,7 @@ final class AppController {
 
     private func apply(settings: HandMouseSettings) {
         tracker.setJoint(settings.referenceJoint)
-        tracker.setObjectConfig(Self.objectWatchConfig(settings))
+        tracker.setObjectConfig(Self.objectWatchConfig(settings, method: currentObjectMethod))
         engineQueue.async { [self] in
             let activationChanged = engine.settings.activation != settings.activation
             output.perform(engine.update(settings: settings))
@@ -304,11 +305,22 @@ final class AppController {
         }
     }
 
-    private static func objectWatchConfig(_ settings: HandMouseSettings) -> CameraHandTracker.ObjectWatchConfig {
+    private static func objectWatchConfig(_ settings: HandMouseSettings, method: ObjectDetectionMethod) -> CameraHandTracker.ObjectWatchConfig {
         var config = CameraHandTracker.ObjectWatchConfig()
         config.interval = settings.objectCheckInterval
         config.cropScale = settings.objectCropScale
+        config.method = method
         return config
+    }
+
+    /// 메인 스레드에서 부른다. 카메라가 만들 값의 종류: 등록 중이면 등록하는 방법, 아니면 등록한 물건의 방법.
+    private var currentObjectMethod: ObjectDetectionMethod {
+        registration?.method ?? objectModel.profile?.method ?? .shape
+    }
+
+    /// 메인 스레드에서 부른다. 등록을 시작·마치거나 물건을 지운 뒤 카메라 설정을 맞춘다.
+    private func refreshObjectWatchConfig() {
+        tracker.setObjectConfig(Self.objectWatchConfig(store.settings, method: currentObjectMethod))
     }
 
     // MARK: - 물건 스위치
@@ -354,14 +366,15 @@ final class AppController {
     }
 
     /// 설정 창의 '등록' 버튼. 쥔 손 3초, 빈손 3초를 찍는다.
-    func startObjectRegistration(name: String) {
+    func startObjectRegistration(name: String, method: ObjectDetectionMethod) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard pipelineRunning, !paused, failure == nil else {
             objectModel.registration = .failed("카메라가 켜져 있어야 등록할 수 있어요. 권한을 확인하고 일시 정지를 풀어 주세요.")
             return
         }
         stopRegistrationTimer()
-        registration = ObjectRegistration(name: trimmed.isEmpty ? "물건" : trimmed)
+        registration = ObjectRegistration(name: trimmed.isEmpty ? "물건" : trimmed, method: method)
+        refreshObjectWatchConfig()
         engineQueue.async { [self] in
             // 등록하는 동안에는 물건으로 켜지지 않게 한다.
             objectDetectionSuspended = true
@@ -388,6 +401,7 @@ final class AppController {
         objectModel.profile = nil
         objectModel.needsReRegistration = false
         objectModel.registration = .idle
+        refreshObjectWatchConfig()
         engineQueue.async { [self] in
             objectSwitch.profile = nil
             objectSwitch.reset()
@@ -460,9 +474,18 @@ final class AppController {
         endRegistration()
         let heldPercent = Int((profile.heldAccuracy * 100).rounded())
         let emptyPercent = Int((profile.emptyAccuracy * 100).rounded())
-        var message = "'\(profile.name)' 등록을 마쳤어요. 시험해 보니 쥔 손은 \(heldPercent)%, 빈손은 \(emptyPercent)% 맞혔어요."
+        var message = "'\(profile.name)' 등록을 마쳤어요."
+        if let color = profile.colorName {
+            message += " \(color) 계열 색으로 알아봐요."
+        }
+        message += " 시험해 보니 쥔 손은 \(heldPercent)%, 빈손은 \(emptyPercent)% 맞혔어요."
         if profile.margin <= 0 || min(profile.heldAccuracy, profile.emptyAccuracy) < 0.9 {
-            message += " 빈손과 잘 구분되지 않아요. 색이 눈에 띄는 물건을 쓰거나 색 스티커를 붙여 다시 등록해 보세요."
+            switch profile.method {
+            case .shape:
+                message += " 빈손과 잘 구분되지 않아요. 물건에 색 스티커를 붙이고 '알아보는 방법'을 색 스티커로 바꿔 다시 등록해 보세요."
+            case .colorSticker:
+                message += " 빈손과 잘 구분되지 않아요. 스티커를 더 크게 하거나, 손과 주변에 없는 색으로 바꿔 다시 등록해 보세요."
+            }
         }
         objectModel.registration = .finished(message)
         updateObjectWatching()
@@ -478,6 +501,7 @@ final class AppController {
         stopRegistrationTimer()
         tracker.isCapturingObject = false
         registration = nil
+        refreshObjectWatchConfig()
         engineQueue.async { [self] in
             objectDetectionSuspended = false
             objectSwitch.reset()
