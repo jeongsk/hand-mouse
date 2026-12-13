@@ -33,6 +33,8 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         var interval: Double = 0.35
         var cropScale: Double = 1.8
         var minConfidence: Double = 0.3
+        /// 만들 값: 모양이면 Vision 특징값, 색 스티커면 색 분포
+        var method: ObjectDetectionMethod = .shape
     }
 
     private let session = AVCaptureSession()
@@ -51,6 +53,7 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     private var calibrating = false
     private var objectConfig = ObjectWatchConfig()
     private let extractor = ObjectFeatureExtractor()
+    private let colorExtractor = ColorHistogramExtractor()
     // 영상 큐 전용
     private var lastHandFrameTime = -Double.infinity
     private var lastObjectCheckTime = -Double.infinity
@@ -223,7 +226,12 @@ final class CameraHandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDel
                     scale: state.config.cropScale,
                     frameHeight: frameHeight
                 ) {
-                    vector = extractor.featurePrint(pixelBuffer: pixelBuffer, box: box, frameHeight: frameHeight)
+                    switch state.config.method {
+                    case .shape:
+                        vector = extractor.featurePrint(pixelBuffer: pixelBuffer, box: box, frameHeight: frameHeight)
+                    case .colorSticker:
+                        vector = colorExtractor.histogram(pixelBuffer: pixelBuffer, box: box)
+                    }
                 }
                 onObjectFeature?(vector, time, state.capturing)
             }

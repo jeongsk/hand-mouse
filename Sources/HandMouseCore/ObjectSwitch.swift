@@ -62,9 +62,14 @@ public struct ObjectProfile: Codable, Equatable {
     /// 두 묶음 사이 틈. 양수면 등록 사진은 완전히 나뉜다. 클수록 실제로도 안정적일 가능성이 높다.
     public var margin: Double
     public var createdAt: Date
+    /// 알아보는 방법. 예전에 저장한 물건에는 없으므로 모양 방식으로 읽는다.
+    public var method: ObjectDetectionMethod
+    /// 색 스티커 방식에서 고른 색 범위 (ColorHistogram 칸 번호). 모양 방식이면 빈 목록.
+    public var colorBins: [Int]
 
     public init(name: String, held: [[Float]], empty: [[Float]], threshold: Double,
-                heldAccuracy: Double, emptyAccuracy: Double, margin: Double, createdAt: Date = Date()) {
+                heldAccuracy: Double, emptyAccuracy: Double, margin: Double, createdAt: Date = Date(),
+                method: ObjectDetectionMethod = .shape, colorBins: [Int] = []) {
         self.name = name
         self.held = held
         self.empty = empty
@@ -73,6 +78,31 @@ public struct ObjectProfile: Codable, Equatable {
         self.emptyAccuracy = emptyAccuracy
         self.margin = margin
         self.createdAt = createdAt
+        self.method = method
+        self.colorBins = colorBins
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, held, empty, threshold, heldAccuracy, emptyAccuracy, margin, createdAt, method, colorBins
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        held = try c.decode([[Float]].self, forKey: .held)
+        empty = try c.decode([[Float]].self, forKey: .empty)
+        threshold = try c.decode(Double.self, forKey: .threshold)
+        heldAccuracy = try c.decode(Double.self, forKey: .heldAccuracy)
+        emptyAccuracy = try c.decode(Double.self, forKey: .emptyAccuracy)
+        margin = try c.decode(Double.self, forKey: .margin)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        method = try c.decodeIfPresent(ObjectDetectionMethod.self, forKey: .method) ?? .shape
+        colorBins = try c.decodeIfPresent([Int].self, forKey: .colorBins) ?? []
+    }
+
+    /// 색 스티커 방식에서 찾은 색 이름. 모양 방식이면 nil.
+    public var colorName: String? {
+        method == .colorSticker && !colorBins.isEmpty ? ColorHistogram.colorName(of: colorBins) : nil
     }
 
     /// 특징값 길이. OS가 바뀌어 Vision 모델이 달라지면 새 사진과 길이가 달라질 수 있다.
@@ -80,7 +110,7 @@ public struct ObjectProfile: Codable, Equatable {
 
     /// 새 사진의 점수. 0에 가까울수록 쥔 손. 길이가 맞지 않으면 nil.
     public func score(_ vector: [Float]) -> Double? {
-        Self.score(vector, held: held, empty: empty)
+        Self.score(vector, method: method, colorBins: colorBins, held: held, empty: empty)
     }
 
     /// 쥔 것으로 볼지. sensitivity를 올리면 더 쉽게 켜진다.
@@ -89,6 +119,18 @@ public struct ObjectProfile: Codable, Equatable {
         return s < threshold + sensitivity
     }
 
+    static func score(_ vector: [Float], method: ObjectDetectionMethod, colorBins: [Int],
+                      held: [[Float]], empty: [[Float]]) -> Double? {
+        switch method {
+        case .shape:
+            return score(vector, held: held, empty: empty)
+        case .colorSticker:
+            guard vector.count == held.first?.count else { return nil }
+            return ColorSticker.score(vector, bins: colorBins, held: held, empty: empty)
+        }
+    }
+
+    /// 모양 방식 점수.
     static func score(_ vector: [Float], held: [[Float]], empty: [[Float]]) -> Double? {
         guard let dh = nearest(vector, in: held), let de = nearest(vector, in: empty) else { return nil }
         let total = dh + de
@@ -111,6 +153,8 @@ public enum ObjectCalibrationError: Error, Equatable, LocalizedError {
     case notEnoughSamples(held: Int, empty: Int, needed: Int)
     /// 특징값 길이가 서로 다르다.
     case mismatchedDimensions
+    /// 색 스티커 방식에서 쥔 손에만 보이는 색을 찾지 못했다.
+    case noDistinctColor
 
     public var errorDescription: String? {
         switch self {
@@ -118,6 +162,8 @@ public enum ObjectCalibrationError: Error, Equatable, LocalizedError {
             return "사진이 모자라요 (쥔 손 \(held)장, 빈손 \(empty)장, 각각 \(needed)장 이상 필요). 손이 카메라에 잘 보이게 해서 다시 등록해 주세요."
         case .mismatchedDimensions:
             return "사진 특징값 길이가 서로 달라요. 다시 등록해 주세요."
+        case .noDistinctColor:
+            return "쥔 손에서만 보이는 색을 찾지 못했어요. 파랑, 초록, 분홍처럼 손과 주변에 없는 색 스티커를 물건의 잘 보이는 곳에 붙이고 다시 등록해 주세요."
         }
     }
 }
@@ -126,7 +172,8 @@ extension ObjectProfile {
     public static let minimumSamples = 3
 
     /// 두 묶음으로 기준값을 정해 물건을 만든다.
-    public static func calibrate(name: String, held: [[Float]], empty: [[Float]], createdAt: Date = Date()) throws -> ObjectProfile {
+    public static func calibrate(name: String, held: [[Float]], empty: [[Float]], createdAt: Date = Date(),
+                                 method: ObjectDetectionMethod = .shape) throws -> ObjectProfile {
         guard held.count >= minimumSamples, empty.count >= minimumSamples else {
             throw ObjectCalibrationError.notEnoughSamples(held: held.count, empty: empty.count, needed: minimumSamples)
         }
@@ -135,18 +182,31 @@ extension ObjectProfile {
             throw ObjectCalibrationError.mismatchedDimensions
         }
 
+        var colorBins: [Int] = []
+        if method == .colorSticker {
+            guard dim == ColorHistogram.count else { throw ObjectCalibrationError.mismatchedDimensions }
+            // 색 범위는 모든 사진으로 고른다. 아래 '자기 자신을 뺀' 시험은 그 범위 안에서 한다.
+            guard let bins = ColorSticker.chooseBins(held: held, empty: empty) else {
+                throw ObjectCalibrationError.noDistinctColor
+            }
+            colorBins = bins
+        }
+        func score(_ v: [Float], _ h: [[Float]], _ e: [[Float]]) -> Double? {
+            Self.score(v, method: method, colorBins: colorBins, held: h, empty: e)
+        }
+
         // 자기 자신을 뺀 점수. 새 사진을 판정할 때와 같은 조건을 흉내 낸다.
         var heldScores: [Double] = []
         for i in held.indices {
             var others = held
             others.remove(at: i)
-            if let s = score(held[i], held: others, empty: empty) { heldScores.append(s) }
+            if let s = score(held[i], others, empty) { heldScores.append(s) }
         }
         var emptyScores: [Double] = []
         for i in empty.indices {
             var others = empty
             others.remove(at: i)
-            if let s = score(empty[i], held: held, empty: others) { emptyScores.append(s) }
+            if let s = score(empty[i], held, others) { emptyScores.append(s) }
         }
 
         let threshold = chooseThreshold(held: heldScores, empty: emptyScores)
@@ -156,7 +216,8 @@ extension ObjectProfile {
 
         return ObjectProfile(
             name: name, held: held, empty: empty, threshold: threshold,
-            heldAccuracy: heldAccuracy, emptyAccuracy: emptyAccuracy, margin: margin, createdAt: createdAt
+            heldAccuracy: heldAccuracy, emptyAccuracy: emptyAccuracy, margin: margin, createdAt: createdAt,
+            method: method, colorBins: colorBins
         )
     }
 
@@ -304,13 +365,15 @@ public struct ObjectRegistration: Equatable {
     }
 
     public let name: String
+    public let method: ObjectDetectionMethod
     public let samplesPerPhase: Int
     public private(set) var phase: Phase = .held
     public private(set) var held: [[Float]] = []
     public private(set) var empty: [[Float]] = []
 
-    public init(name: String, samplesPerPhase: Int = 12) {
+    public init(name: String, method: ObjectDetectionMethod = .shape, samplesPerPhase: Int = 12) {
         self.name = name
+        self.method = method
         self.samplesPerPhase = max(ObjectProfile.minimumSamples, samplesPerPhase)
     }
 
@@ -345,7 +408,7 @@ public struct ObjectRegistration: Equatable {
     }
 
     public func finish(createdAt: Date = Date()) throws -> ObjectProfile {
-        try ObjectProfile.calibrate(name: name, held: held, empty: empty, createdAt: createdAt)
+        try ObjectProfile.calibrate(name: name, held: held, empty: empty, createdAt: createdAt, method: method)
     }
 }
 
