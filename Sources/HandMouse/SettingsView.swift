@@ -6,11 +6,14 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var objectModel: ObjectSwitchModel
     @ObservedObject var updater: UpdateController
+    @ObservedObject var loginItem: LoginItemController
     /// 보정 마법사를 연다.
     var openCalibration: () -> Void = {}
 
     var body: some View {
         Form {
+            startSection
+
             calibrationSection
 
             objectSection
@@ -48,7 +51,7 @@ struct SettingsView: View {
 
             Section("포인터") {
                 Toggle("손바닥·두 손가락·주먹일 때는 커서 멈추기 (검지로 가리킬 때만 움직임)", isOn: $store.settings.freezeCursorOnGestureShapes)
-                LabeledSlider(title: "속도", value: $store.settings.speed, range: 0.3...3, format: "%.2f배")
+                LabeledSlider(title: "속도 (메뉴 막대의 '커서 속도'와 같은 값)", value: $store.settings.speed, range: QuickSpeed.range, format: "%.2f배")
                 LabeledSlider(title: "천천히 움직일 때 감도", value: $store.settings.lowGain, range: 0.3...5, format: "%.1f")
                 LabeledSlider(title: "빠르게 움직일 때 감도", value: $store.settings.highGain, range: 2...20, format: "%.1f")
                 LabeledSlider(title: "떨림 거르기 (낮을수록 강하게 거름)", value: $store.settings.minCutoff, range: 0.1...5, format: "%.2f Hz")
@@ -160,7 +163,38 @@ struct SettingsView: View {
         .frame(width: 520, height: 860)
     }
 
-    // MARK: - 업데이트
+    // MARK: - 시작
+
+    private var startSection: some View {
+        Section("시작과 메뉴 막대") {
+            Toggle(
+                "로그인할 때 HandMouse 자동으로 열기",
+                isOn: Binding(
+                    get: { loginItem.isEnabled },
+                    set: { loginItem.setEnabled($0) }
+                )
+            )
+            .disabled(!loginItem.isAppBundle)
+            if loginItem.needsApproval {
+                HStack {
+                    Text("시스템 설정에서 허용해야 로그인할 때 열려요.")
+                        .foregroundColor(.orange)
+                    Spacer()
+                    Button("로그인 항목 열기…") { loginItem.openSystemSettings() }
+                }
+            }
+            if let message = loginItem.message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+            Text("켜면 macOS 시스템 설정 > 일반 > 로그인 항목에 HandMouse가 들어가요. 끄면 다시 빠져요. 메뉴 막대 메뉴의 '로그인할 때 열기'와 같은 설정이에요. 메뉴에서는 '일시 정지'로 손 조작을 바로 끄고 켤 수 있고, '커서 속도' 슬라이더로 설정 창을 열지 않고 속도를 바꿀 수 있어요.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
+    // MARK: - 보정
 
     @ViewBuilder
     private var calibrationSection: some View {
@@ -189,6 +223,8 @@ struct SettingsView: View {
         formatter.timeStyle = .short
         return base + " 마지막 보정: " + formatter.string(from: Date(timeIntervalSince1970: at)) + ". '보정 값 되돌리기'는 보정이 바꾼 값만 기본값으로 돌려요."
     }
+
+    // MARK: - 업데이트
 
     private var updateSection: some View {
         Section("업데이트") {
