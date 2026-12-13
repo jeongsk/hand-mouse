@@ -39,6 +39,11 @@ struct SettingsView: View {
                 Text("클러치가 켜진 동안에만 손이 커서를 움직이고, 클릭 키가 살아나요.")
                     .font(.caption)
                     .foregroundColor(.secondary)
+                Toggle("클릭할 때 커서 붙잡기 (클릭이 밀리거나 짧은 드래그가 되지 않게)", isOn: $store.settings.clickStabilizeEnabled)
+                LabeledSlider(title: "드래그로 볼 거리 (클릭 키를 누른 채 이만큼 움직이면 드래그)", value: $store.settings.clickHoldDistance, range: 3...40, format: "%.0f pt")
+                    .disabled(!store.settings.clickStabilizeEnabled)
+                LabeledSlider(title: "클릭 뒤 붙잡아 둘 시간 (더블클릭용)", value: $store.settings.clickSettleTime, range: 0...0.8, format: "%.2f초")
+                    .disabled(!store.settings.clickStabilizeEnabled)
             }
 
             Section("포인터") {
@@ -49,6 +54,7 @@ struct SettingsView: View {
                 LabeledSlider(title: "떨림 거르기 (낮을수록 강하게 거름)", value: $store.settings.minCutoff, range: 0.1...5, format: "%.2f Hz")
                 LabeledSlider(title: "빠른 움직임 반응 (클수록 지연이 줄어듦)", value: $store.settings.beta, range: 0...60, format: "%.1f")
                 LabeledSlider(title: "미세 떨림 무시", value: $store.settings.deadzone, range: 0...0.005, format: "%.4f")
+                LabeledSlider(title: "멈춘 손 떨림 막기 (멈춘 뒤 움직이기 시작할 때 미세 떨림 무시의 몇 배, 1이면 끔)", value: $store.settings.restStartFactor, range: 1...5, format: "%.1f배")
                 LabeledSlider(title: "위아래 감도 (좌우 대비)", value: $store.settings.verticalGain, range: 0.5...2.5, format: "%.2f배")
                 Toggle("가로 방향 뒤집기 (앞면 카메라 거울상 보정)", isOn: $store.settings.mirrorX)
                 Toggle("세로 방향 뒤집기", isOn: $store.settings.invertY)
