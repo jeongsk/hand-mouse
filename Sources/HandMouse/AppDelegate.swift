@@ -7,6 +7,7 @@ import HandMouseCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = SettingsStore()
     private let updater = UpdateController()
+    private let loginItem = LoginItemController()
     private var controller: AppController!
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
@@ -27,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let relaunchItem = NSMenuItem(title: "앱 다시 실행", action: #selector(relaunch), keyEquivalent: "")
     private let permissionSeparator = NSMenuItem.separator()
     private let updateItem = NSMenuItem(title: "업데이트 확인", action: #selector(checkForUpdates), keyEquivalent: "")
+    private let speedItem = NSMenuItem()
+    private let speedSlider = MenuSliderView(title: "커서 속도", range: QuickSpeed.range, format: QuickSpeed.displayText)
+    private let loginItemMenu = NSMenuItem(title: "로그인할 때 열기", action: #selector(toggleLoginItem), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -71,6 +75,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseItem.target = self
         menu.addItem(pauseItem)
 
+        // 설정 창을 열지 않고 바로 커서 속도를 바꾼다. 설정 창의 '속도'와 같은 값이다.
+        speedSlider.onChange = { [weak self] value in
+            guard let self else { return }
+            let snapped = QuickSpeed.snapped(value)
+            if self.store.settings.speed != snapped {
+                self.store.settings.speed = snapped
+            }
+        }
+        speedItem.view = speedSlider
+        menu.addItem(speedItem)
+
         menu.addItem(permissionSeparator)
         permissionHeader.isEnabled = false
         menu.addItem(permissionHeader)
@@ -87,6 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(relaunchItem)
 
         menu.addItem(.separator())
+        loginItemMenu.target = self
+        menu.addItem(loginItemMenu)
         updateItem.target = self
         menu.addItem(updateItem)
         let calibrate = NSMenuItem(title: "손 보정…", action: #selector(openCalibration), keyEquivalent: "")
@@ -111,6 +128,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // '켜는 방법'이나 등록한 물건이 바뀌었을 수 있으니 안내 문구를 새로 쓴다.
         show(status)
+        // 설정 창이나 보정 마법사가 속도를 바꿨을 수 있다.
+        speedSlider.setValue(store.settings.speed)
+        // 사용자가 시스템 설정에서 로그인 항목을 직접 바꿨을 수 있다.
+        loginItem.refresh()
+        updateLoginItemMenu()
+    }
+
+    private func updateLoginItemMenu() {
+        loginItemMenu.state = loginItem.isEnabled ? .on : .off
+        loginItemMenu.title = loginItem.needsApproval
+            ? "로그인할 때 열기 (시스템 설정에서 허용 필요)"
+            : "로그인할 때 열기"
     }
 
     private func updatePermissionItems(missing: [Permission]) {
@@ -233,6 +262,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseItem.title = controller.isPaused ? "다시 시작" : "일시 정지"
     }
 
+    @objc private func toggleLoginItem() {
+        if loginItem.needsApproval {
+            // 이미 넣었고 허용만 남았으면 허용할 곳을 연다.
+            loginItem.openSystemSettings()
+            return
+        }
+        loginItem.setEnabled(!loginItem.isEnabled)
+        updateLoginItemMenu()
+        if loginItem.needsApproval {
+            loginItem.openSystemSettings()
+        } else if loginItem.message != nil {
+            // 메뉴에는 문제를 길게 적을 곳이 없어 설정 창을 열어 보인다.
+            openSettings()
+        }
+    }
+
     @objc private func openPermission(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let p = Permission(rawValue: raw) else { return }
         p.openSystemSettings()
@@ -270,11 +315,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() {
         updater.refreshAutoUpdateState()
+        loginItem.refresh()
         if settingsWindow == nil {
             let host = NSHostingController(rootView: SettingsView(
                 store: store,
                 objectModel: controller.objectModel,
                 updater: updater,
+                loginItem: loginItem,
                 openCalibration: { [weak self] in self?.openCalibration() }
             ))
             let window = NSWindow(contentViewController: host)
