@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://jeongsk.github.io/hand-mouse/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <image:image>
+      <image:loc>https://jeongsk.github.io/hand-mouse/media/og-image.jpg</image:loc>
+    </image:image>
+    <video:video>
+      <video:thumbnail_loc>https://jeongsk.github.io/hand-mouse/media/handmouse-demo-poster.jpg</video:thumbnail_loc>
+      <video:title>41초로 보는 HandMouse</video:title>
+      <video:description>HandMouse의 손 모양별 동작을 그림으로 보여 주는 소개 영상입니다. 실제 카메라 화면은 아닙니다.</video:description>
+      <video:content_loc>https://jeongsk.github.io/hand-mouse/media/handmouse-demo.mp4</video:content_loc>
+      <video:duration>41</video:duration>
+      <video:publication_date>2026-12-13T07:00:04+00:00</video:publication_date>
+    </video:video>
+  </url>
+</urlset>

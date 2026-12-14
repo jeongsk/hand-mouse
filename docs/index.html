@@ -3,17 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HandMouse · 손끝으로 움직이는 맥</title>
-  <meta name="description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱. Option을 누르는 동안만 손을 따라가고, 영상은 맥 밖으로 나가지 않습니다.">
+  <script>document.documentElement.classList.add("js")</script>
+  <title>HandMouse · 맥북 카메라로 손을 읽어 커서를 움직이는 macOS 앱</title>
+  <meta name="description" content="HandMouse는 맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱입니다. Option을 누르는 동안만 손을 따라가고 클릭은 키로 하며, 카메라 영상은 맥 밖으로 나가지 않습니다.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="jeongsk">
+  <link rel="canonical" href="https://jeongsk.github.io/hand-mouse/">
   <meta name="theme-color" content="#070a1f">
-  <meta property="og:title" content="HandMouse · 손끝으로 움직이는 맥">
-  <meta property="og:description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱">
+
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HandMouse">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:url" content="https://jeongsk.github.io/hand-mouse/">
+  <meta property="og:title" content="HandMouse · 손끝으로 움직이는 맥">
+  <meta property="og:description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱. Option을 누르는 동안만 손을 따라가고, 영상은 맥 밖으로 나가지 않습니다.">
+  <meta property="og:image" content="https://jeongsk.github.io/hand-mouse/media/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HandMouse 아이콘과 '맥북 카메라로 손을 읽어 커서를 움직이는 메뉴 막대 앱'이라는 소개 문구">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HandMouse · 손끝으로 움직이는 맥">
+  <meta name="twitter:description" content="맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱">
+  <meta name="twitter:image" content="https://jeongsk.github.io/hand-mouse/media/og-image.jpg">
+  <meta name="twitter:image:alt" content="HandMouse 아이콘과 소개 문구">
+
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="assets/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://jeongsk.github.io/hand-mouse/#webpage",
+        "url": "https://jeongsk.github.io/hand-mouse/",
+        "name": "HandMouse · 맥북 카메라로 손을 읽어 커서를 움직이는 macOS 앱",
+        "description": "HandMouse는 맥북 내장 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱입니다. Option을 누르는 동안만 손을 따라가고 클릭은 키로 하며, 카메라 영상은 맥 밖으로 나가지 않습니다.",
+        "inLanguage": "ko-KR",
+        "dateModified": "2026-12-14",
+        "about": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#app"
+        },
+        "mainEntity": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#app"
+        },
+        "primaryImageOfPage": "https://jeongsk.github.io/hand-mouse/media/og-image.jpg",
+        "author": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#author"
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://jeongsk.github.io/hand-mouse/#app",
+        "name": "HandMouse",
+        "url": "https://jeongsk.github.io/hand-mouse/",
+        "description": "맥북 내장 전면 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱. Apple Vision으로 손 관절 21개를 읽고, Option 키를 누르는 동안만 손을 따라가며, 클릭은 키로 합니다. 카메라 영상은 저장하거나 밖으로 보내지 않습니다.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 13 이상",
+        "softwareRequirements": "macOS 13 이상, 빌드에 Xcode 15 이상 또는 Swift 5.9 이상 명령줄 도구",
+        "permissions": "카메라, 손쉬운 사용, 입력 모니터링",
+        "featureList": [
+          "Option 키를 누르는 동안만 손을 따라가는 커서 이동 (트랙패드 같은 상대 이동)",
+          "엄지를 접으면 30% 속도로 느려지는 정밀 모드",
+          "Option+Command 왼쪽 클릭, Option+Control 오른쪽 클릭, 드래그",
+          "두 손가락 스크롤과 두 손가락 옆 넘기기로 뒤로/앞으로",
+          "편 손바닥으로 데스크탑 넘기기, Mission Control, 앱 창 보기",
+          "엄지·검지 확대·축소 (실험, 기본 꺼짐)",
+          "손 보정 마법사와 화면 구석의 손모양 가이드",
+          "Option 대신 등록한 물건을 쥐면 켜지는 물건 스위치",
+          "메뉴 막대에서 일시 정지, 커서 속도 슬라이더, 로그인할 때 열기",
+          "명령 한 줄 업데이트와 1시간마다 자동 업데이트"
+        ],
+        "inLanguage": "ko",
+        "image": "https://jeongsk.github.io/hand-mouse/assets/apple-touch-icon.png",
+        "screenshot": "https://jeongsk.github.io/hand-mouse/media/handmouse-demo-poster.jpg",
+        "installUrl": "https://github.com/jeongsk/hand-mouse",
+        "sameAs": [
+          "https://github.com/jeongsk/hand-mouse"
+        ],
+        "author": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#author"
+        }
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": "https://jeongsk.github.io/hand-mouse/#source",
+        "name": "jeongsk/hand-mouse",
+        "codeRepository": "https://github.com/jeongsk/hand-mouse",
+        "programmingLanguage": "Swift",
+        "runtimePlatform": "macOS 13 이상",
+        "targetProduct": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#app"
+        },
+        "author": {
+          "@id": "https://jeongsk.github.io/hand-mouse/#author"
+        }
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://jeongsk.github.io/hand-mouse/#video",
+        "name": "41초로 보는 HandMouse",
+        "description": "HandMouse의 손 모양별 동작을 그림으로 보여 주는 소개 영상입니다. 실제 카메라 화면은 아닙니다.",
+        "thumbnailUrl": [
+          "https://jeongsk.github.io/hand-mouse/media/handmouse-demo-poster.jpg",
+          "https://jeongsk.github.io/hand-mouse/media/og-image.jpg"
+        ],
+        "contentUrl": "https://jeongsk.github.io/hand-mouse/media/handmouse-demo.mp4",
+        "uploadDate": "2026-12-13T07:00:04Z",
+        "duration": "PT41S",
+        "inLanguage": "ko"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://jeongsk.github.io/hand-mouse/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "HandMouse는 어떤 앱인가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "HandMouse는 맥북 내장 전면 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱입니다. Apple Vision으로 손 관절 21개를 찾고, 손 모양에 따라 커서 이동, 스크롤, 데스크탑 넘기기 같은 동작을 합니다. 혼자 쓰려고 만든 개인용 프로젝트이고, 소스는 GitHub에 공개되어 있습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "어떤 맥에서 쓸 수 있나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "macOS 13 이상에서 동작하고, 빌드하려면 Xcode 15 이상 또는 Swift 5.9 이상 명령줄 도구가 필요합니다. 맥북 내장 전면 카메라로 쓰도록 만들었고, 외부 패키지 의존성은 없습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "손을 계속 들고 있어야 하나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "아니요. Option 키를 누르고 있는 동안에만 손을 따라가고, 떼면 바로 멈춥니다. 팔을 들지 않고 책상 위 낮은 손으로 쓰도록 만들었습니다. 설정에서 누를 때마다 켜고 끄는 방식으로 바꿀 수 있고, Option 대신 등록한 물건(예: 볼펜)을 쥐고 있는 동안 켜지게 하는 '물건 스위치'도 있습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "클릭은 어떻게 하나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "클릭은 손짓이 아니라 키로 합니다. Option을 누른 채 Command를 누르면 왼쪽 클릭, Control을 누르면 오른쪽 클릭입니다. Command를 누른 채 손을 움직이면 드래그이고, Command를 떼면 놓습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "어떤 손 모양과 제스처를 쓸 수 있나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "모두 Option을 누른 채 씁니다. 검지만 펴면 커서가 트랙패드처럼 따라오고, 그 상태에서 엄지를 접으면 30% 속도의 정밀 모드가 됩니다. 검지와 중지를 펴고 움직이면 스크롤, 그 손을 옆으로 휙 넘기면 뒤로/앞으로입니다. 편 손바닥을 옆으로 넘기면 데스크탑 넘기기, 위로 올리면 Mission Control, 아래로 내리면 지금 앱의 창 모아 보기입니다. 'OK' 손 모양으로 하는 확대·축소는 실험 기능이라 기본으로 꺼져 있습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "카메라 영상은 어디로 가나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "어디로도 가지 않습니다. 영상은 저장하지 않고 밖으로 보내지 않으며, 모든 처리는 맥 안에서 합니다. 물건 스위치도 사진이 아니라 특징값만 그 맥에 저장합니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "어떤 권한이 필요한가요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "세 가지입니다. 카메라는 손 위치를 읽는 데, 손쉬운 사용은 커서 이동과 클릭을 보내는 데, 입력 모니터링은 어느 앱에서든 Option·Command·Control 키를 감지하는 데 씁니다. 입력 모니터링은 키를 듣기만 하고 막거나 바꾸지 않습니다."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "어떻게 설치하나요?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "저장소를 받아 직접 빌드합니다. git clone으로 받은 뒤 ./scripts/update.sh를 실행하면 빌드해서 /Applications에 설치하고 켭니다. 처음 켜면 권한을 묻고, 준비가 끝나면 손 보정 마법사가 한 번 뜹니다. 같은 명령으로 업데이트하거나, 1시간마다 자동 업데이트를 켤 수 있습니다."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "Person",
+        "@id": "https://jeongsk.github.io/hand-mouse/#author",
+        "name": "jeongsk",
+        "url": "https://github.com/jeongsk"
+      }
+    ]
+  }
+  </script>
 </head>
+
 <body>
   <canvas id="field" aria-hidden="true"></canvas>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -28,6 +212,7 @@
       <a href="#object">물건 스위치</a>
       <a href="#privacy">개인정보</a>
       <a href="#start">시작하기</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <a class="btn btn-ghost small" href="https://github.com/jeongsk/hand-mouse">GitHub</a>
   </header>
@@ -36,12 +221,12 @@
     <!-- 첫 화면 -->
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow reveal"><span class="dot"></span> macOS 메뉴 막대 앱 · 개인용 프로젝트</p>
-        <h1 class="headline">
+        <p class="eyebrow reveal"><span class="dot"></span> HandMouse · macOS 메뉴 막대 앱 · 개인용 프로젝트</p>
+        <h1 class="headline" aria-label="손끝이 마우스가 됩니다">
           <span class="line"><span class="split">손끝이</span></span>
           <span class="line"><span class="split grad">마우스가 됩니다</span></span>
         </h1>
-        <p class="lead reveal">맥북 내장 카메라로 손을 읽어 커서를 움직입니다.<br>Option을 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다.<br>팔을 들지 않고 책상 위 낮은 손으로 쓰도록 만들었습니다.</p>
+        <p class="lead reveal">HandMouse는 맥북 내장 카메라로 손을 읽어 커서를 움직입니다.<br>Option을 누르고 있는 동안에만 손을 따라가고, 클릭은 키로 합니다.<br>팔을 들지 않고 책상 위 낮은 손으로 쓰도록 만들었습니다.</p>
         <div class="cta reveal">
           <a class="btn btn-primary magnetic" href="#start"><span>설치하기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           <a class="btn btn-ghost magnetic" href="#studio"><span>제스처 보기</span></a>
@@ -261,7 +446,7 @@
         <p class="sub reveal">실제 카메라 화면이 아니라 손 모양별 동작을 그림으로 보여 주는 영상입니다.</p>
       </div>
       <div class="video-frame reveal">
-        <video src="media/handmouse-demo.mp4" poster="" autoplay muted loop playsinline controls preload="metadata"></video>
+        <video src="media/handmouse-demo.mp4" poster="media/handmouse-demo-poster.jpg" width="1280" height="720" autoplay muted loop playsinline controls preload="metadata" aria-label="HandMouse 소개 영상: 손 모양별 동작을 그림으로 보여 줌" title="41초로 보는 HandMouse"></video>
       </div>
     </section>
 
@@ -284,6 +469,48 @@ cd hand-mouse
       <p class="req reveal">필요한 것: macOS 13 이상, Xcode 15 이상 (또는 Swift 5.9 이상 명령줄 도구). 처음 켜면 카메라, 손쉬운 사용, 입력 모니터링 권한을 묻고, 준비가 끝나면 손 보정 마법사가 한 번 뜹니다.</p>
     </section>
 
+    <!-- 자주 묻는 질문 -->
+    <section class="section" id="faq">
+      <div class="section-head center">
+        <p class="kicker reveal">자주 묻는 질문</p>
+        <h2 class="reveal">HandMouse에 대해<br><span class="grad">자주 묻는 것들</span></h2>
+      </div>
+      <div class="faq">
+        <details class="qa glass reveal">
+          <summary><h3>HandMouse는 어떤 앱인가요?</h3></summary>
+          <p>HandMouse는 맥북 내장 전면 카메라로 손을 읽어 커서를 움직이는 macOS 메뉴 막대 앱입니다. Apple Vision으로 손 관절 21개를 찾고, 손 모양에 따라 커서 이동, 스크롤, 데스크탑 넘기기 같은 동작을 합니다. 혼자 쓰려고 만든 개인용 프로젝트이고, 소스는 GitHub에 공개되어 있습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>어떤 맥에서 쓸 수 있나요?</h3></summary>
+          <p>macOS 13 이상에서 동작하고, 빌드하려면 Xcode 15 이상 또는 Swift 5.9 이상 명령줄 도구가 필요합니다. 맥북 내장 전면 카메라로 쓰도록 만들었고, 외부 패키지 의존성은 없습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>손을 계속 들고 있어야 하나요?</h3></summary>
+          <p>아니요. Option 키를 누르고 있는 동안에만 손을 따라가고, 떼면 바로 멈춥니다. 팔을 들지 않고 책상 위 낮은 손으로 쓰도록 만들었습니다. 설정에서 누를 때마다 켜고 끄는 방식으로 바꿀 수 있고, Option 대신 등록한 물건(예: 볼펜)을 쥐고 있는 동안 켜지게 하는 &#x27;물건 스위치&#x27;도 있습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>클릭은 어떻게 하나요?</h3></summary>
+          <p>클릭은 손짓이 아니라 키로 합니다. Option을 누른 채 Command를 누르면 왼쪽 클릭, Control을 누르면 오른쪽 클릭입니다. Command를 누른 채 손을 움직이면 드래그이고, Command를 떼면 놓습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>어떤 손 모양과 제스처를 쓸 수 있나요?</h3></summary>
+          <p>모두 Option을 누른 채 씁니다. 검지만 펴면 커서가 트랙패드처럼 따라오고, 그 상태에서 엄지를 접으면 30% 속도의 정밀 모드가 됩니다. 검지와 중지를 펴고 움직이면 스크롤, 그 손을 옆으로 휙 넘기면 뒤로/앞으로입니다. 편 손바닥을 옆으로 넘기면 데스크탑 넘기기, 위로 올리면 Mission Control, 아래로 내리면 지금 앱의 창 모아 보기입니다. &#x27;OK&#x27; 손 모양으로 하는 확대·축소는 실험 기능이라 기본으로 꺼져 있습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>카메라 영상은 어디로 가나요?</h3></summary>
+          <p>어디로도 가지 않습니다. 영상은 저장하지 않고 밖으로 보내지 않으며, 모든 처리는 맥 안에서 합니다. 물건 스위치도 사진이 아니라 특징값만 그 맥에 저장합니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>어떤 권한이 필요한가요?</h3></summary>
+          <p>세 가지입니다. 카메라는 손 위치를 읽는 데, 손쉬운 사용은 커서 이동과 클릭을 보내는 데, 입력 모니터링은 어느 앱에서든 Option·Command·Control 키를 감지하는 데 씁니다. 입력 모니터링은 키를 듣기만 하고 막거나 바꾸지 않습니다.</p>
+        </details>
+        <details class="qa glass reveal">
+          <summary><h3>어떻게 설치하나요?</h3></summary>
+          <p>저장소를 받아 직접 빌드합니다. git clone으로 받은 뒤 ./scripts/update.sh를 실행하면 빌드해서 /Applications에 설치하고 켭니다. 처음 켜면 권한을 묻고, 준비가 끝나면 손 보정 마법사가 한 번 뜹니다. 같은 명령으로 업데이트하거나, 1시간마다 자동 업데이트를 켤 수 있습니다.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="outro">
       <h2 class="reveal"><span class="grad">손을 들지 않아도 됩니다.</span><br>가리키기만 하세요.</h2>
       <a class="btn btn-primary magnetic reveal" href="https://github.com/jeongsk/hand-mouse"><span>GitHub에서 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -293,6 +520,7 @@ cd hand-mouse
   <footer class="foot">
     <div><img src="assets/icon.svg" alt="" width="22" height="22"> HandMouse</div>
     <p>혼자 쓰려고 만든 개인용 앱입니다. 손 인식 품질과 기본값은 아직 실제 맥에서 다듬는 중입니다.</p>
+    <p>만든 사람 <a href="https://github.com/jeongsk" rel="author">jeongsk</a> · <a href="https://github.com/jeongsk/hand-mouse">소스 코드 (GitHub)</a> · 마지막 업데이트 <time datetime="2026-12-14">2026년 12월 14일</time></p>
   </footer>
 
   <script src="assets/app.js"></script>
