@@ -1,7 +1,7 @@
 /* 방문 통계 (Google Analytics 4). 측정 ID는 아래 한 곳에만 넣는다. 비어 있으면 아무것도 불러오지 않는다. */
 (() => {
   "use strict";
-  const GA_ID = "";
+  const GA_ID = "G-Q6GFD4ZJXZ";
   if (!GA_ID) return;
 
   window.dataLayer = window.dataLayer || [];
